@@ -44,10 +44,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build NestJS and Next.js containers
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Boot and test the isolated private portal
         run: |
-          docker build --file apps/api/Dockerfile --tag codex-gallery-api:ci .
-          docker build --file apps/web/Dockerfile --tag codex-gallery-web:ci .
+          npm run setup:env
+          docker compose up -d --build
+          node scripts/smoke-private.mjs
+      - name: Stop test containers
+        if: always()
+        run: docker compose down --volumes
 
   release:
     if: github.event_name == 'push'
@@ -57,3 +64,6 @@ jobs:
       id-token: write
       packages: write
     uses: ./.github/workflows/cd.yml
+    secrets:
+      GALLERY_PRODUCTION_URL: ${{ secrets.GALLERY_PRODUCTION_URL }}
+      GALLERY_DEVELOP_URL: ${{ secrets.GALLERY_DEVELOP_URL }}

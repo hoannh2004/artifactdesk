@@ -9,3 +9,4 @@ node_modules/
 apps/web/next-env.d.ts
 apps/web/public/monaco/
 apps/web/lib/identity.generated.json
+apps/api/src/generated/

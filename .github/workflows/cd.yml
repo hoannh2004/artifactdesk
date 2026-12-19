@@ -2,16 +2,20 @@ name: CD
 
 on:
   workflow_call:
+    secrets:
+      GALLERY_PRODUCTION_URL:
+        required: true
+      GALLERY_DEVELOP_URL:
+        required: true
 
 jobs:
-  release:
-    name: Release to ${{ github.ref_name == 'main' && 'production' || 'develop' }}
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'develop' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
-      packages: write
     env:
       GALLERY_ENV: ${{ github.ref_name == 'main' && 'production' || 'develop' }}
       VERCEL_PROJECT_PRODUCTION: ${{ vars.VERCEL_PROJECT_PRODUCTION }}
@@ -31,25 +35,48 @@ jobs:
         with:
           team: ${{ vars.VERCEL_ORG_ID }}
       - name: Deploy and verify Vercel
+        env:
+          GALLERY_PRODUCTION_URL: ${{ secrets.GALLERY_PRODUCTION_URL }}
+          GALLERY_DEVELOP_URL: ${{ secrets.GALLERY_DEVELOP_URL }}
         run: |
           set -euo pipefail
           if [[ "$GALLERY_ENV" == "production" ]]; then
             export VERCEL_PROJECT_ID="$VERCEL_PROJECT_PRODUCTION"
+            gallery_url="$GALLERY_PRODUCTION_URL"
           else
             export VERCEL_PROJECT_ID="$VERCEL_PROJECT_DEVELOP"
+            gallery_url="$GALLERY_DEVELOP_URL"
           fi
-          test -n "$VERCEL_PROJECT_ID"
+          test -n "$VERCEL_PROJECT_ID" && test -n "$gallery_url"
           if ! vercel deploy --prod --yes --json --meta galleryCommit="$GITHUB_SHA" --meta galleryEnvironment="$GALLERY_ENV" > "$RUNNER_TEMP/vercel-deployment.json" 2> "$RUNNER_TEMP/vercel-deployment.log"; then
             jq -c '{status,reason,code: (.error.code // .code)}' "$RUNNER_TEMP/vercel-deployment.json" || true
             echo "::error::Vercel deployment failed. Check the private Vercel dashboard."
             exit 1
           fi
-          gallery_url=$(jq -er '.deployment.productionUrl' "$RUNNER_TEMP/vercel-deployment.json")
+          curl --fail --silent --retry 12 --retry-all-errors --retry-delay 2 --max-time 8 \
+            --output /dev/null "$gallery_url/" || { echo "::error::The private deployment URL did not become reachable."; exit 1; }
           node scripts/smoke.mjs "$gallery_url" > "$RUNNER_TEMP/vercel-smoke.log" 2>&1 || {
             echo "::error::The deployed gallery failed its HTTP smoke test."
             exit 1
           }
           printf '### Vercel %s verified\n' "$GALLERY_ENV" >> "$GITHUB_STEP_SUMMARY"
+  publish:
+    name: Publish images for ${{ github.ref_name == 'main' && 'production' || 'develop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GALLERY_ENV: ${{ github.ref_name == 'main' && 'production' || 'develop' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Set up ARM64 emulation
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+        with:
+          platforms: arm64
       - name: Publish container images to GHCR
         env:
           GHCR_TOKEN: ${{ github.token }}

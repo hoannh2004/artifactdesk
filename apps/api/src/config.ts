@@ -26,6 +26,7 @@ if (encryptionKey.length !== 32) throw new Error('ARTIFACT_ENCRYPTION_KEY must c
 export const settings = {
   ...publicConfig,
   identity,
+  databaseUrl: required("DATABASE_URL"),
   origin: origin.origin,
   issuer: origin.origin + realmPath,
   jwks: new URL(realmPath + '/protocol/openid-connect/certs', keycloak),

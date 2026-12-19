@@ -173,6 +173,8 @@ services:
       - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
     volumes:
       - ./infra/monitoring/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./infra/monitoring/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./infra/monitoring/gallery-dashboard.json:/var/lib/grafana/dashboards/gallery.json:ro
       - grafana-data:/var/lib/grafana
     networks: [metrics]
     restart: unless-stopped

@@ -2,7 +2,9 @@ import {
   BadRequestException, Body, Controller, Get, Injectable, NotFoundException,
   OnModuleDestroy, OnModuleInit, Param, ParseUUIDPipe, Post, Req, UseGuards, type PipeTransform
 } from '@nestjs/common';
-import { PrismaClient, type Artifact } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient, type Artifact } from './generated/prisma/client.js';
+import { Redis } from 'ioredis';
 import { Queue, Worker } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { AccessGuard, requireAdmin, type Identity, type SecuredRequest } from './access.js';
@@ -40,9 +42,11 @@ class UploadPipe implements PipeTransform<unknown, Upload> {
 
 @Injectable()
 export class VaultService implements OnModuleInit, OnModuleDestroy {
-  private readonly db = new PrismaClient();
+  private readonly db = new PrismaClient({ adapter: new PrismaPg({ connectionString: settings.databaseUrl }) });
+  private readonly queueRedis = new Redis({ ...settings.redis, maxRetriesPerRequest: 1 });
+  private readonly workerRedis = new Redis({ ...settings.redis, maxRetriesPerRequest: null });
   private readonly queue = new Queue<{ id: string }>(queueName, {
-    connection: { ...settings.redis, maxRetriesPerRequest: 1 }
+    connection: this.queueRedis
   });
   private worker?: Worker<{ id: string }>;
   private sweep?: NodeJS.Timeout;
@@ -59,7 +63,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
       await readArtifact(data.id);
       await this.db.artifact.update({ where: { id: data.id }, data: { status: 'READY' } });
       this.events.changed(record.shared, record.viewerId);
-    }, { connection: { ...settings.redis, maxRetriesPerRequest: null }, concurrency: 2 });
+    }, { connection: this.workerRedis, concurrency: 2 });
     this.worker.on('error', () => console.error('Artifact verification worker unavailable'));
     this.worker.on('failed', (job) => {
       if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
@@ -75,6 +79,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.sweep);
     await this.worker?.close();
     await this.queue.close();
+    await Promise.all([this.queueRedis.quit(), this.workerRedis.quit()]);
     await this.db.$disconnect();
   }
 
