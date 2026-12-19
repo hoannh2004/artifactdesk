@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-bilingual>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,8 +33,18 @@
   <p id="message" role="status"></p>
 </main>
 <script>
+  const english = document.documentElement.lang === 'en';
+  const text = english
+    ? { focus: 'Focus', break: 'Short break', start: 'Start', pause: 'Pause', resume: 'Resume', reset: 'Reset' }
+    : { focus: 'Tập trung', break: 'Nghỉ ngắn', start: 'Bắt đầu', pause: 'Tạm dừng', resume: 'Tiếp tục', reset: 'Đặt lại' };
+  if (english) {
+    document.title = 'Focus Timer';
+    document.querySelector('h1').textContent = 'Focus Timer';
+    document.querySelector('[role="group"]').setAttribute('aria-label', 'Mode');
+    document.querySelector('#time').setAttribute('aria-label', 'Time remaining');
+  }
+  document.querySelector('#reset').textContent = text.reset;
   const durations = { focus: 25 * 60 * 1000, break: 5 * 60 * 1000 };
-  const labels = { focus: 'Tập trung', break: 'Nghỉ ngắn' };
   const start = document.querySelector('#start');
   const clock = document.querySelector('#time');
   const message = document.querySelector('#message');
@@ -56,10 +66,13 @@
     timer = null;
     mode = next;
     remaining = durations[mode];
-    modeText.textContent = labels[mode];
+    modeText.textContent = text[mode];
     message.textContent = note;
-    start.textContent = 'Bắt đầu';
-    for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    start.textContent = text.start;
+    for (const button of modes) {
+      button.textContent = text[button.dataset.mode];
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    }
     render();
   }
 
@@ -67,7 +80,7 @@
     remaining = Math.max(0, deadline - Date.now());
     if (remaining === 0) {
       const next = mode === 'focus' ? 'break' : 'focus';
-      setMode(next, `Hết giờ. Bạn có thể bắt đầu phiên ${labels[next].toLowerCase()}.`);
+      setMode(next, english ? `Time is up. You can start a ${text[next].toLowerCase()} session.` : `Hết giờ. Bạn có thể bắt đầu phiên ${text[next].toLowerCase()}.`);
     } else {
       render();
     }
@@ -81,10 +94,10 @@
       if (timer === null) return;
       clearInterval(timer);
       timer = null;
-      start.textContent = 'Tiếp tục';
+      start.textContent = text.resume;
     } else {
       deadline = Date.now() + remaining;
-      start.textContent = 'Tạm dừng';
+      start.textContent = text.pause;
       message.textContent = '';
       timer = setInterval(tick, 200);
     }

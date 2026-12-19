@@ -13,19 +13,19 @@ function normalize(value) {
 }
 
 function updateGallery() {
-  const terms = normalize(search.value.trim()).split(/\s+/);
+  const query = normalize(search.value.trim()).replace(/\s+/g, ' ');
   let visible = 0;
   for (const card of cards) {
     const haystack = normalize(card.dataset.search);
     const matchesCategory = !category || card.dataset.category === category;
-    const matchesSearch = terms.every((term) => haystack.includes(term));
+    const matchesSearch = haystack.includes(query);
     card.hidden = !(matchesCategory && matchesSearch);
     if (!card.hidden) visible += 1;
   }
   for (const filter of filters) {
     filter.setAttribute('aria-pressed', String(filter.dataset.filter === category));
   }
-  count.textContent = `${visible} artifact`;
+  count.textContent = `${visible} ${visible === 1 ? count.dataset.singular : count.dataset.plural}`;
   empty.hidden = visible > 0;
 }
 
@@ -41,12 +41,12 @@ async function copy(value, button) {
     await navigator.clipboard.writeText(value);
     const original = button.dataset.original ?? button.textContent;
     button.dataset.original = original;
-    button.textContent = 'Đã sao chép';
+    button.textContent = toast.dataset.copied;
     if (button.copyTimer) clearTimeout(button.copyTimer);
     button.copyTimer = setTimeout(() => { button.textContent = original; }, 1800);
-    status('Đã sao chép vào bộ nhớ tạm.');
+    status(toast.dataset.copyStatus);
   } catch {
-    window.prompt('Sao chép nội dung này', value);
+    window.prompt(toast.dataset.manualCopy, value);
   }
 }
 

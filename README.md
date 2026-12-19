@@ -1,31 +1,40 @@
 # Codex Gallery
 
-Thư viện các công cụ, bản mẫu và thử nghiệm tương tác do Codex tạo. Mỗi artifact có trang riêng tại `/a/<slug>/` để xem và chia sẻ.
+English · [Tiếng Việt](README.vi.md)
 
-## Chạy cục bộ
+Codex Gallery has a bilingual public collection and a private vault. The public site runs on Vercel. The Docker stack adds Keycloak sign-in, an administration portal, and a member portal behind Traefik.
 
-Với Node.js 22 trở lên, chạy `npm run dev` và mở [http://127.0.0.1:4173](http://127.0.0.1:4173). Chạy `npm run build` để tạo trang tĩnh trong `dist/`.
-
-## Thêm artifact
-
-Thêm một tệp HTML độc lập với CSS và JavaScript nhúng.
+## Run with Docker
 
 ```sh
-npm run add -- --slug ke-hoach-tuan --title 'Kế hoạch tuần' \
+npm run setup:env
+docker compose --profile monitoring up --build -d
+```
+
+Open the local gallery at [localhost:8080](http://localhost:8080). Use **Sign in** or navigate to `/vi/admin` and `/en/user`. The generated `.env` contains the initial account credentials, encryption key and service credentials. The setup command preserves an existing `.env`. Keycloak creates the initial accounts on its first run. Change existing accounts in the local Keycloak administration console at `/auth/admin/`.
+
+Grafana is available locally at [localhost:3001](http://localhost:3001) when the monitoring profile is enabled. Its Prometheus data source is provisioned. PostgreSQL, Redis and MinIO stay on the internal Docker network. Keep the encryption key with your encrypted backups. Use an HTTPS origin for deployments that accept traffic beyond localhost.
+
+## Add an artifact
+
+The private admin portal accepts HTML in a local Monaco editor and can share an artifact with all members or with one person. Members appear in the admin list after their first sign-in. The NestJS API authorizes each read, encrypts content before upload to MinIO and encrypts artifact metadata in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Private previews render HTML in a sandbox with scripts disabled.
+
+For the public collection, add a standalone HTML file or an HTTPS URL.
+
+```sh
+npm run add -- --slug weekly-planner --title 'Kế hoạch tuần' \
   --description 'Sắp xếp công việc theo ngày.' --category 'Năng suất' \
-  --file ./ke-hoach-tuan.html
+  --title-en 'Weekly Planner' --description-en 'Organize your work by day.' \
+  --category-en 'Productivity' --file ./weekly-planner.html
 ```
 
-Dùng `--url` với link HTTPS đã triển khai cho artifact có backend hoặc tài nguyên được tải từ nơi khác. Trang chi tiết sẽ có nút mở trang gốc.
+Use `--file-en` for a separate English HTML file. Shareable routes are `/a/<slug>/` and `/en/a/<slug>/`. Run `npm run dev` for the public site without Docker.
 
-```sh
-npm run add -- --slug demo-web --title 'Demo web' \
-  --description 'Bản demo công khai.' --category 'Tiện ích' \
-  --url https://example.com/
-```
+## Environments
 
-Lệnh cập nhật `artifacts.json` và chép tệp HTML vào `artifacts/<slug>/index.html` nếu có. Giữ nguyên slug khi sửa artifact để các link đã chia sẻ tiếp tục hoạt động. Các bản xem trước HTML chạy trong iframe sandbox, chỉ hỗ trợ tài nguyên nhúng.
+| Git branch | Target |
+| --- | --- |
+| `develop` | Development |
+| `main` | Production |
 
-## Triển khai Vercel
-
-Import repo này vào Vercel hoặc chạy `vercel deploy --prod` từ thư mục repo. Vercel dùng `vercel.json` để build và phục vụ `dist/`. Khi liên kết với GitHub, push lên nhánh production để cập nhật thư viện.
+`ci.yml` tests builds and calls `cd.yml` on pushes to the two release branches. CD uses short-lived, project-scoped OIDC credentials for Vercel and publishes Gallery, API and Web container images to GHCR. Deployment addresses are kept in local environment configuration. Use [the K3s chart](infra/k3s/README.md) to deploy those images into a cluster with persistent services.

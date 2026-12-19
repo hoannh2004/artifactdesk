@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-bilingual>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,13 +28,20 @@
 </head>
 <body>
 <main>
-  <h1>Phòng phối màu</h1>
-  <p>Chọn màu gốc rồi sao chép mã HEX bạn muốn dùng.</p>
-  <div class="controls"><label for="base">Màu gốc</label><input id="base" type="color" value="#bc81b9"><button type="button" id="random">Đổi ngẫu nhiên</button></div>
+  <h1 data-en="Color Palette Studio">Phòng phối màu</h1>
+  <p data-en="Choose a base color and copy the HEX codes you want to use.">Chọn màu gốc rồi sao chép mã HEX bạn muốn dùng.</p>
+  <div class="controls"><label for="base" data-en="Base color">Màu gốc</label><input id="base" type="color" value="#bc81b9"><button type="button" id="random" data-en="Randomize">Đổi ngẫu nhiên</button></div>
   <div class="colors" id="colors" aria-label="Bảng màu"></div>
   <p id="message" role="status"></p>
 </main>
 <script>
+  const english = document.documentElement.lang === 'en';
+  if (english) {
+    document.title = 'Color Palette Studio';
+    for (const item of document.querySelectorAll('[data-en]')) item.textContent = item.dataset.en;
+    document.querySelector('#colors').setAttribute('aria-label', 'Color palette');
+  }
+
   const base = document.querySelector('#base');
   const message = document.querySelector('#message');
   const colors = document.querySelector('#colors');
@@ -50,17 +57,19 @@
     const code = document.createElement('input');
     code.className = 'copy-field';
     code.readOnly = true;
-    code.setAttribute('aria-label', `Mã HEX màu ${index + 1}`);
+    code.setAttribute('aria-label', english ? `Color ${index + 1} HEX code` : `Mã HEX màu ${index + 1}`);
     code.addEventListener('focus', () => code.select());
     const button = document.createElement('button');
     button.type = 'button';
-    button.textContent = 'Chép';
-    button.setAttribute('aria-label', `Sao chép mã màu ${index + 1}`);
+    button.textContent = english ? 'Copy' : 'Chép';
+    button.setAttribute('aria-label', english ? `Copy color ${index + 1}` : `Sao chép mã màu ${index + 1}`);
     button.addEventListener('click', () => {
       code.focus();
       code.select();
       const copied = document.execCommand('copy');
-      message.textContent = copied ? 'Đã sao chép ' + code.value : 'Mã đã được chọn. Bạn có thể sao chép từ ô màu.';
+      message.textContent = copied
+        ? (english ? 'Copied ' : 'Đã sao chép ') + code.value
+        : (english ? 'The code is selected. You can copy it from the color field.' : 'Mã đã được chọn. Bạn có thể sao chép từ ô màu.');
     });
     box.append(code, button);
     swatch.append(sample, box);

@@ -7,7 +7,7 @@
   "trailingSlash": true,
   "headers": [
     {
-      "source": "/previews/(.*)",
+      "source": "/:locale(en)?/previews/(.*)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -18,6 +18,38 @@
           "value": "nosniff"
         }
       ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/a/bang-mau/",
+      "destination": "/a/color-palette/",
+      "permanent": true
+    },
+    {
+      "source": "/previews/bang-mau/",
+      "destination": "/previews/color-palette/",
+      "permanent": true
+    },
+    {
+      "source": "/a/dem-gio-tap-trung/",
+      "destination": "/a/focus-timer/",
+      "permanent": true
+    },
+    {
+      "source": "/previews/dem-gio-tap-trung/",
+      "destination": "/previews/focus-timer/",
+      "permanent": true
+    },
+    {
+      "source": "/a/chia-chi-phi/",
+      "destination": "/a/expense-splitter/",
+      "permanent": true
+    },
+    {
+      "source": "/previews/chia-chi-phi/",
+      "destination": "/previews/expense-splitter/",
+      "permanent": true
     }
   ]
 }

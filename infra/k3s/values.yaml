@@ -1,0 +1,24 @@
+host: ""
+tlsSecret: ""
+runtimeSecret: codex-gallery-runtime
+imagePullSecrets: []
+identityService: keycloak
+identityPort: 8080
+monitoring:
+  serviceMonitor: false
+workloads:
+  gallery:
+    image: ""
+    port: 8080
+    healthPath: /
+    replicas: 1
+  web:
+    image: ""
+    port: 3000
+    healthPath: /vi/login
+    replicas: 1
+  api:
+    image: ""
+    port: 3001
+    healthPath: /health
+    replicas: 1

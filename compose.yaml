@@ -1,0 +1,191 @@
+services:
+  proxy:
+    image: traefik:v3.6
+    command:
+      - --entryPoints.web.address=:8080
+      - --providers.file.filename=/etc/traefik/routes.yml
+      - --global.sendAnonymousUsage=false
+    ports:
+      - "127.0.0.1:${GALLERY_PORT:-8080}:8080"
+    volumes:
+      - ./infra/traefik/routes.yml:/etc/traefik/routes.yml:ro
+    networks: [edge]
+    restart: unless-stopped
+
+  gallery:
+    build:
+      context: .
+      args:
+        GALLERY_PORTAL: '1'
+    image: ${GALLERY_IMAGE:-codex-artifact-gallery:local}
+    read_only: true
+    networks: [edge]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: ${GALLERY_WEB_IMAGE:-codex-gallery-web:local}
+    networks: [edge]
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: ${GALLERY_API_IMAGE:-codex-gallery-api:local}
+    command: ["/bin/sh", "-ec", "npm run db:deploy && exec node dist/main.js"]
+    environment:
+      GALLERY_PUBLIC_ORIGIN: ${GALLERY_PUBLIC_ORIGIN:?Run npm run setup:env}
+      DATABASE_URL: postgresql://gallery:${GALLERY_DATABASE_PASSWORD:?Set GALLERY_DATABASE_PASSWORD}@postgres:5432/gallery
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY}
+      ARTIFACT_ENCRYPTION_KEY: ${ARTIFACT_ENCRYPTION_KEY:?Set ARTIFACT_ENCRYPTION_KEY}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      keycloak-init: { condition: service_completed_successfully }
+      minio-init: { condition: service_completed_successfully }
+    networks: [edge, state]
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_ROOT_PASSWORD:?Set POSTGRES_ROOT_PASSWORD}
+      GALLERY_DATABASE_PASSWORD: ${GALLERY_DATABASE_PASSWORD:?Set GALLERY_DATABASE_PASSWORD}
+      KEYCLOAK_DATABASE_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?Set KEYCLOAK_DATABASE_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sh:/docker-entrypoint-initdb.d/10-gallery.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+    networks: [state]
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["/bin/sh", "-ec", "exec docker-entrypoint.sh redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -qx PONG"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+    networks: [state]
+    restart: unless-stopped
+
+  minio:
+    build:
+      context: .
+      dockerfile: infra/minio/Dockerfile
+    image: ${GALLERY_MINIO_IMAGE:-codex-gallery-minio:local}
+    command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER: "off"
+    volumes:
+      - minio-data:/data
+    networks: [state]
+    restart: unless-stopped
+
+  minio-init:
+    image: ${GALLERY_MINIO_IMAGE:-codex-gallery-minio:local}
+    entrypoint: ["/bin/sh", "/minio-init.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?Set MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?Set MINIO_SECRET_KEY}
+    volumes:
+      - ./config.json:/config.json:ro
+      - ./infra/minio/init.sh:/minio-init.sh:ro
+    depends_on: [minio]
+    networks: [state]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.5.6
+    command: ["start"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DATABASE_PASSWORD:?Set KEYCLOAK_DATABASE_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ROOT_USER:?Set KEYCLOAK_ROOT_USER}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ROOT_PASSWORD:?Set KEYCLOAK_ROOT_PASSWORD}
+      KC_HTTP_ENABLED: 'true'
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HOSTNAME: ${GALLERY_PUBLIC_ORIGIN:?Run npm run setup:env}/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [edge, state]
+    restart: unless-stopped
+
+  keycloak-init:
+    image: node:22-bookworm-slim
+    command: ["node", "/app/infra/keycloak/init.mjs"]
+    environment:
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      GALLERY_PUBLIC_ORIGIN: ${GALLERY_PUBLIC_ORIGIN:?Run npm run setup:env}
+      KEYCLOAK_ROOT_USER: ${KEYCLOAK_ROOT_USER:?Set KEYCLOAK_ROOT_USER}
+      KEYCLOAK_ROOT_PASSWORD: ${KEYCLOAK_ROOT_PASSWORD:?Set KEYCLOAK_ROOT_PASSWORD}
+      GALLERY_ADMIN_USERNAME: ${GALLERY_ADMIN_USERNAME:?Set GALLERY_ADMIN_USERNAME}
+      GALLERY_ADMIN_PASSWORD: ${GALLERY_ADMIN_PASSWORD:?Set GALLERY_ADMIN_PASSWORD}
+      GALLERY_MEMBER_USERNAME: ${GALLERY_MEMBER_USERNAME:-}
+      GALLERY_MEMBER_PASSWORD: ${GALLERY_MEMBER_PASSWORD:-}
+    volumes:
+      - ./config.json:/app/config.json:ro
+      - ./infra/keycloak:/app/infra/keycloak:ro
+    depends_on: [keycloak]
+    networks: [state]
+
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    profiles: [monitoring]
+    volumes:
+      - ./infra/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks: [edge, metrics]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.3.6
+    profiles: [monitoring]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3001}:3000"
+    volumes:
+      - ./infra/monitoring/datasources:/etc/grafana/provisioning/datasources:ro
+      - grafana-data:/var/lib/grafana
+    networks: [metrics]
+    restart: unless-stopped
+
+networks:
+  edge:
+  state:
+    internal: true
+  metrics:
+
+volumes:
+  postgres-data:
+  redis-data:
+  minio-data:
+  prometheus-data:
+  grafana-data:

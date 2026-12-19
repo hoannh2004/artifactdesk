@@ -1,0 +1,5 @@
+{
+  "realm": "codex-gallery",
+  "clientId": "gallery-web",
+  "audience": "gallery-api"
+}

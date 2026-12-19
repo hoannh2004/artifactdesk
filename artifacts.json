@@ -1,23 +1,38 @@
 [
   {
-    "slug": "bang-mau",
+    "slug": "color-palette",
     "title": "Phòng phối màu",
     "description": "Tạo bảng màu hài hòa từ một màu gốc và sao chép từng mã HEX.",
     "category": "Thiết kế",
-    "theme": "palette"
+    "theme": "palette",
+    "en": {
+      "title": "Color Palette Studio",
+      "description": "Build a harmonious palette from one base color and copy each HEX code.",
+      "category": "Design"
+    }
   },
   {
-    "slug": "dem-gio-tap-trung",
+    "slug": "focus-timer",
     "title": "Đồng hồ tập trung",
     "description": "Luân phiên phiên tập trung 25 phút và giờ nghỉ với bộ đếm Pomodoro.",
     "category": "Năng suất",
-    "theme": "focus"
+    "theme": "focus",
+    "en": {
+      "title": "Focus Timer",
+      "description": "Switch between 25-minute focus sessions and short breaks with a Pomodoro timer.",
+      "category": "Productivity"
+    }
   },
   {
-    "slug": "chia-chi-phi",
+    "slug": "expense-splitter",
     "title": "Chia chi phí",
     "description": "Nhập số tiền và số người để chia đều hóa đơn đến từng đồng.",
     "category": "Tiện ích",
-    "theme": "expense"
+    "theme": "expense",
+    "en": {
+      "title": "Expense Splitter",
+      "description": "Enter the bill and group size to split the total evenly, down to the last đồng.",
+      "category": "Utilities"
+    }
   }
 ]

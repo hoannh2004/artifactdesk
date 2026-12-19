@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ArtifactStatus {
+  PENDING
+  READY
+  FAILED
+}
+
+model Member {
+  id        String     @id @db.Uuid
+  username  String     @unique
+  artifacts Artifact[]
+}
+
+model Artifact {
+  id          String         @id @db.Uuid
+  metadata    Bytes
+  shared      Boolean
+  viewerId    String?        @db.Uuid
+  viewer      Member?        @relation(fields: [viewerId], references: [id], onDelete: Restrict)
+  status      ArtifactStatus @default(PENDING)
+  createdAt   DateTime       @default(now())
+
+  @@index([viewerId, status])
+  @@index([shared, status])
+}

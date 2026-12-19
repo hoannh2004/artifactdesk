@@ -240,3 +240,13 @@ h2 { margin: 0; font-size: 25px; letter-spacing: -.045em; }
 @media (prefers-reduced-motion: reduce) {
   .card-link { transition: none; }
 }
+
+.topbar-actions, .languages { display: flex; align-items: center; gap: 7px; }
+.topbar-actions { gap: 12px; }
+.languages { padding: 3px; border: 1px solid var(--line); border-radius: 8px; gap: 2px; }
+.languages a { padding: 4px 5px; border-radius: 4px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.languages a[aria-current="page"] { color: #e1d6ff; background: #33294a; }
+@media (max-width: 550px) {
+  .topbar-actions { gap: 6px; }
+  .topbar-actions .button { padding-inline: 8px; }
+}

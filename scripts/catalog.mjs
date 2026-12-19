@@ -24,6 +24,14 @@ export function validateCatalog(entries) {
     if (slugs.has(entry.slug)) throw new Error(`Slug bị trùng: ${entry.slug}`);
     slugs.add(entry.slug);
 
+    if (entry.en !== undefined) {
+      for (const key of ['title', 'description', 'category']) {
+        if (typeof entry.en?.[key] !== 'string' || !entry.en[key].trim()) {
+          throw new Error(`Missing English ${key} for ${entry.slug}.`);
+        }
+      }
+    }
+
     if (entry.url !== undefined) {
       const url = URL.parse(entry.url);
       if (typeof entry.url !== 'string' || url?.protocol !== 'https:' || url.username || url.password) {

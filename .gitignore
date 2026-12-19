@@ -1,5 +1,11 @@
-/dist/
-/node_modules/
+dist/
+node_modules/
 /.vercel/
 .env
 .env.*
+!.env.example
+.next/
+*.tsbuildinfo
+apps/web/next-env.d.ts
+apps/web/public/monaco/
+apps/web/lib/identity.generated.json

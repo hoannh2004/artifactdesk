@@ -1,0 +1,76 @@
+name: CD
+
+on:
+  workflow_call:
+
+jobs:
+  release:
+    name: Release to ${{ github.ref_name == 'main' && 'production' || 'develop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      GALLERY_ENV: ${{ github.ref_name == 'main' && 'production' || 'develop' }}
+      VERCEL_PROJECT_PRODUCTION: ${{ vars.VERCEL_PROJECT_PRODUCTION }}
+      VERCEL_PROJECT_DEVELOP: ${{ vars.VERCEL_PROJECT_DEVELOP }}
+      VERCEL_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Install Vercel CLI
+        run: npm install --global vercel@69.5.1
+      - name: Authenticate Vercel with OIDC
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
+      - name: Deploy and verify Vercel
+        run: |
+          set -euo pipefail
+          if [[ "$GALLERY_ENV" == "production" ]]; then
+            export VERCEL_PROJECT_ID="$VERCEL_PROJECT_PRODUCTION"
+          else
+            export VERCEL_PROJECT_ID="$VERCEL_PROJECT_DEVELOP"
+          fi
+          test -n "$VERCEL_PROJECT_ID"
+          if ! vercel deploy --prod --yes --json --meta galleryCommit="$GITHUB_SHA" --meta galleryEnvironment="$GALLERY_ENV" > "$RUNNER_TEMP/vercel-deployment.json" 2> "$RUNNER_TEMP/vercel-deployment.log"; then
+            jq -c '{status,reason,code: (.error.code // .code)}' "$RUNNER_TEMP/vercel-deployment.json" || true
+            echo "::error::Vercel deployment failed. Check the private Vercel dashboard."
+            exit 1
+          fi
+          gallery_url=$(jq -er '.deployment.productionUrl' "$RUNNER_TEMP/vercel-deployment.json")
+          node scripts/smoke.mjs "$gallery_url" > "$RUNNER_TEMP/vercel-smoke.log" 2>&1 || {
+            echo "::error::The deployed gallery failed its HTTP smoke test."
+            exit 1
+          }
+          printf '### Vercel %s verified\n' "$GALLERY_ENV" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish container images to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --driver docker-container --use
+          for component in gallery api web; do
+            dockerfile=Dockerfile
+            target_image="$image"
+            build_args=(--build-arg GALLERY_PORTAL=1)
+            if [[ "$component" != gallery ]]; then
+              dockerfile="apps/$component/Dockerfile"
+              target_image="$image-$component"
+              build_args=()
+            fi
+            docker buildx build "${build_args[@]}" --file "$dockerfile" --platform linux/amd64,linux/arm64 --push \
+              --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$target_image:$GALLERY_ENV" \
+              --tag "$target_image:sha-$GITHUB_SHA" .
+            printf '\n`%s:%s` · `%s:sha-%s`\n' "$target_image" "$GALLERY_ENV" "$target_image" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+          done

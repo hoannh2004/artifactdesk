@@ -1,0 +1,32 @@
+http:
+  routers:
+    gallery:
+      rule: PathPrefix(`/`)
+      priority: 1
+      service: gallery
+    portal:
+      rule: PathRegexp(`^/(vi|en)/(admin|user|login)(/|$)`) || PathPrefix(`/_next/`) || PathPrefix(`/monaco/`) || PathRegexp(`^/(admin|user|login|silent-sso[.]html)$`)
+      service: portal
+    api:
+      rule: PathPrefix(`/api/v1/`) || PathPrefix(`/socket.io/`)
+      service: api
+    identity:
+      rule: PathPrefix(`/auth/`)
+      service: identity
+  services:
+    gallery:
+      loadBalancer:
+        servers:
+          - url: http://gallery:8080
+    portal:
+      loadBalancer:
+        servers:
+          - url: http://web:3000
+    api:
+      loadBalancer:
+        servers:
+          - url: http://api:3001
+    identity:
+      loadBalancer:
+        servers:
+          - url: http://keycloak:8080

@@ -1,0 +1,89 @@
+{{- $root := . }}
+{{- range $name, $workload := .Values.workloads }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $root.Release.Name }}-{{ $name }}
+spec:
+  replicas: {{ $workload.replicas }}
+  selector:
+    matchLabels:
+      gallery.workload: {{ $name }}
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+  template:
+    metadata:
+      labels:
+        gallery.workload: {{ $name }}
+        app.kubernetes.io/instance: {{ $root.Release.Name }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with $root.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if eq $name "api" }}
+      initContainers:
+        - name: migrate
+          image: {{ required "Set the API image" $workload.image | quote }}
+          command: ["npm", "run", "db:deploy"]
+          envFrom:
+            - secretRef:
+                name: {{ $root.Values.runtimeSecret }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ required (printf "Set workloads.%s.image" $name) $workload.image | quote }}
+          ports:
+            - name: http
+              containerPort: {{ $workload.port }}
+          {{- if eq $name "api" }}
+          envFrom:
+            - secretRef:
+                name: {{ $root.Values.runtimeSecret }}
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: {{ $workload.healthPath }}
+              port: http
+          livenessProbe:
+            httpGet:
+              path: {{ $workload.healthPath }}
+              port: http
+            initialDelaySeconds: 15
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $root.Release.Name }}-{{ $name }}
+  labels:
+    gallery.workload: {{ $name }}
+    app.kubernetes.io/instance: {{ $root.Release.Name }}
+spec:
+  selector:
+    gallery.workload: {{ $name }}
+    app.kubernetes.io/instance: {{ $root.Release.Name }}
+  ports:
+    - name: http
+      port: {{ $workload.port }}
+      targetPort: http
+{{- end }}

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="vi" data-bilingual>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,27 +20,35 @@
 </head>
 <body>
 <main>
-  <h1>Chia chi phí</h1>
-  <p>Chia đều hóa đơn cho cả nhóm.</p>
+  <h1 data-en="Expense Splitter">Chia chi phí</h1>
+  <p data-en="Split a bill evenly across the group.">Chia đều hóa đơn cho cả nhóm.</p>
   <div class="fields">
-    <label>Tổng tiền (₫)<input type="number" id="total" inputmode="numeric" min="0" max="999999999999" step="1" value="750000"></label>
-    <label>Số người<input type="number" id="people" inputmode="numeric" min="1" max="1000000" step="1" value="4"></label>
+    <label><span data-en="Total (₫)">Tổng tiền (₫)</span><input type="number" id="total" inputmode="numeric" min="0" max="999999999999" step="1" value="750000"></label>
+    <label><span data-en="People">Số người</span><input type="number" id="people" inputmode="numeric" min="1" max="1000000" step="1" value="4"></label>
   </div>
   <div class="result" id="result" role="status"></div>
 </main>
 <script>
+  const english = document.documentElement.lang === 'en';
+  if (english) {
+    document.title = 'Expense Splitter';
+    for (const item of document.querySelectorAll('[data-en]')) item.textContent = item.dataset.en;
+  }
+  const locale = english ? 'en' : 'vi-VN';
   const total = document.querySelector('#total');
   const people = document.querySelector('#people');
   const result = document.querySelector('#result');
-  const number = new Intl.NumberFormat('vi-VN');
-  const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+  const number = new Intl.NumberFormat(locale);
+  const money = new Intl.NumberFormat(locale, { style: 'currency', currency: 'VND' });
 
   function calculate() {
     const amount = total.valueAsNumber;
     const headcount = people.valueAsNumber;
     if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(headcount) ||
         !total.validity.valid || !people.validity.valid) {
-      result.textContent = 'Nhập số tiền nguyên từ 0 đến 999.999.999.999 ₫ và số người từ 1 đến 1.000.000.';
+      result.textContent = english
+        ? 'Enter a whole amount from ₫0 to ₫999,999,999,999 and a group size from 1 to 1,000,000.'
+        : 'Nhập số tiền nguyên từ 0 đến 999.999.999.999 ₫ và số người từ 1 đến 1.000.000.';
       return;
     }
 
@@ -50,8 +58,10 @@
     const text = document.createElement('span');
     main.textContent = money.format(share);
     text.textContent = extra
-      ? `${number.format(headcount - extra)} người trả ${money.format(share)} và ${number.format(extra)} người trả ${money.format(share + 1)}.`
-      : 'Số tiền mỗi người trả';
+      ? (english
+        ? `${number.format(headcount - extra)} pay ${money.format(share)} and ${number.format(extra)} pay ${money.format(share + 1)}.`
+        : `${number.format(headcount - extra)} người trả ${money.format(share)} và ${number.format(extra)} người trả ${money.format(share + 1)}.`)
+      : (english ? 'Amount per person' : 'Số tiền mỗi người trả');
     result.replaceChildren(main, text);
   }
 

@@ -1,0 +1,48 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - {{ required "Set the private deployment host" .Values.host | quote }}
+      secretName: {{ required "Set an existing TLS secret" .Values.tlsSecret }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          {{- range $path := list "/api/v1" "/socket.io" }}
+          - path: {{ $path | quote }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}-api
+                port:
+                  number: 3001
+          {{- end }}
+          {{- range $path := list "/login" "/user" "/admin" "/en/login" "/en/user" "/en/admin" "/vi/login" "/vi/user" "/vi/admin" "/_next" "/monaco" "/silent-sso.html" }}
+          - path: {{ $path | quote }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Release.Name }}-web
+                port:
+                  number: 3000
+          {{- end }}
+          {{- range $path := list "/auth/realms" "/auth/resources" }}
+          - path: {{ $path | quote }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $.Values.identityService }}
+                port:
+                  number: {{ $.Values.identityPort }}
+          {{- end }}
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-gallery
+                port:
+                  number: 8080

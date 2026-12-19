@@ -1,0 +1,9 @@
+{
+  "name": "Codex Gallery",
+  "vault": {
+    "bucket": "codex-gallery",
+    "region": "us-east-1",
+    "maxArtifactBytes": 2097152,
+    "sessionLifetimeSeconds": 28800
+  }
+}
