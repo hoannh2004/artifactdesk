@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chia chi phí</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: radial-gradient(ellipse at 50% 0%, #79563c, #45322c 70%); color: #4f3026; font: 16px system-ui, sans-serif; }
+  main { width: min(100%, 495px); background: #f8ead4; padding: clamp(17px, 5vw, 29px); border-radius: 15px; box-shadow: 0 12px 42px #2b1d1aaa; }
+  h1 { margin: 0 0 6px; letter-spacing: -.05em; font-size: clamp(25px, 6vw, 38px); }
+  p { color: #704d3d; margin: 0; line-height: 1.5; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0 16px; }
+  label { display: grid; min-width: 0; gap: 6px; font-size: 13px; font-weight: 650; }
+  input { min-width: 0; width: 100%; padding: 8px; border: 1px solid #bb9277; border-radius: 7px; background: #fff6e7; color: #4f3026; font: inherit; font-size: 16px; }
+  .result { display: grid; gap: 5px; padding: 11px 12px; border-radius: 8px; background: #edcfaa; }
+  .result strong { font-size: clamp(23px, 5vw, 31px); letter-spacing: -.04em; }
+  .result span { font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Chia chi phí</h1>
+  <p>Chia đều hóa đơn cho cả nhóm.</p>
+  <div class="fields">
+    <label>Tổng tiền (₫)<input type="number" id="total" inputmode="numeric" min="0" max="999999999999" step="1" value="750000"></label>
+    <label>Số người<input type="number" id="people" inputmode="numeric" min="1" max="1000000" step="1" value="4"></label>
+  </div>
+  <div class="result" id="result" role="status"></div>
+</main>
+<script>
+  const total = document.querySelector('#total');
+  const people = document.querySelector('#people');
+  const result = document.querySelector('#result');
+  const number = new Intl.NumberFormat('vi-VN');
+  const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
+
+  function calculate() {
+    const amount = total.valueAsNumber;
+    const headcount = people.valueAsNumber;
+    if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(headcount) ||
+        !total.validity.valid || !people.validity.valid) {
+      result.textContent = 'Nhập số tiền nguyên từ 0 đến 999.999.999.999 ₫ và số người từ 1 đến 1.000.000.';
+      return;
+    }
+
+    const share = Math.floor(amount / headcount);
+    const extra = amount % headcount;
+    const main = document.createElement('strong');
+    const text = document.createElement('span');
+    main.textContent = money.format(share);
+    text.textContent = extra
+      ? `${number.format(headcount - extra)} người trả ${money.format(share)} và ${number.format(extra)} người trả ${money.format(share + 1)}.`
+      : 'Số tiền mỗi người trả';
+    result.replaceChildren(main, text);
+  }
+
+  total.addEventListener('input', calculate);
+  people.addEventListener('input', calculate);
+  calculate();
+</script>
+</body>
+</html>

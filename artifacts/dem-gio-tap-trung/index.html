@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đồng hồ tập trung</title>
+<style>
+  * { box-sizing: border-box; }
+  body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 21px; text-align: center; background: radial-gradient(ellipse at 50% 10%, #2b5260, #162934 70%); color: #e9fbf7; font: 16px system-ui, sans-serif; }
+  h1 { margin: 0 0 14px; font-size: clamp(25px, 6vw, 40px); letter-spacing: -.045em; }
+  .buttons { display: flex; gap: 8px; justify-content: center; }
+  button { border: 1px solid #527480; border-radius: 8px; background: #203e49; color: #e9fbf7; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  button:hover { border-color: #8de1cb; }
+  button[aria-pressed=true], #start { background: #a1e4d2; color: #193742; border-color: #a1e4d2; }
+  .clock { width: min(47vw, 182px); aspect-ratio: 1; display: grid; place-content: center; gap: 4px; margin: 20px auto; border-radius: 50%; border: 2px solid #83d9c2; box-shadow: 0 0 0 7px #83d9c225, 0 0 46px #3ce6c525; background: #203741; }
+  output { font: 650 clamp(32px, 9vw, 49px)/1.06 ui-monospace, monospace; letter-spacing: -.08em; }
+  .mode { color: #b7e6dd; font-size: 12px; }
+  #message { min-height: 21px; color: #b7e6dd; font-size: 13px; margin-bottom: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Đồng hồ tập trung</h1>
+  <div class="buttons" role="group" aria-label="Chế độ">
+    <button type="button" data-mode="focus" aria-pressed="true">Tập trung</button>
+    <button type="button" data-mode="break" aria-pressed="false">Nghỉ ngắn</button>
+  </div>
+  <div class="clock">
+    <output id="time" aria-live="off" aria-label="Thời gian còn lại">25:00</output>
+    <span class="mode" id="mode">Tập trung</span>
+  </div>
+  <div class="buttons"><button type="button" id="start">Bắt đầu</button><button type="button" id="reset">Đặt lại</button></div>
+  <p id="message" role="status"></p>
+</main>
+<script>
+  const durations = { focus: 25 * 60 * 1000, break: 5 * 60 * 1000 };
+  const labels = { focus: 'Tập trung', break: 'Nghỉ ngắn' };
+  const start = document.querySelector('#start');
+  const clock = document.querySelector('#time');
+  const message = document.querySelector('#message');
+  const modeText = document.querySelector('#mode');
+  const modes = [...document.querySelectorAll('[data-mode]')];
+  let mode = 'focus';
+  let remaining = durations[mode];
+  let deadline = 0;
+  let timer = null;
+
+  function render() {
+    const seconds = Math.ceil(remaining / 1000);
+    clock.value = [Math.floor(seconds / 60), seconds % 60]
+      .map((part) => String(part).padStart(2, '0')).join(':');
+  }
+
+  function setMode(next, note = '') {
+    clearInterval(timer);
+    timer = null;
+    mode = next;
+    remaining = durations[mode];
+    modeText.textContent = labels[mode];
+    message.textContent = note;
+    start.textContent = 'Bắt đầu';
+    for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    render();
+  }
+
+  function tick() {
+    remaining = Math.max(0, deadline - Date.now());
+    if (remaining === 0) {
+      const next = mode === 'focus' ? 'break' : 'focus';
+      setMode(next, `Hết giờ. Bạn có thể bắt đầu phiên ${labels[next].toLowerCase()}.`);
+    } else {
+      render();
+    }
+  }
+
+  for (const button of modes) button.addEventListener('click', () => setMode(button.dataset.mode));
+  document.querySelector('#reset').addEventListener('click', () => setMode(mode));
+  start.addEventListener('click', () => {
+    if (timer !== null) {
+      tick();
+      if (timer === null) return;
+      clearInterval(timer);
+      timer = null;
+      start.textContent = 'Tiếp tục';
+    } else {
+      deadline = Date.now() + remaining;
+      start.textContent = 'Tạm dừng';
+      message.textContent = '';
+      timer = setInterval(tick, 200);
+    }
+  });
+  setMode(mode);
+</script>
+</body>
+</html>

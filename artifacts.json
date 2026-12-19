@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "bang-mau",
+    "title": "Phòng phối màu",
+    "description": "Tạo bảng màu hài hòa từ một màu gốc và sao chép từng mã HEX.",
+    "category": "Thiết kế",
+    "theme": "palette"
+  },
+  {
+    "slug": "dem-gio-tap-trung",
+    "title": "Đồng hồ tập trung",
+    "description": "Luân phiên phiên tập trung 25 phút và giờ nghỉ với bộ đếm Pomodoro.",
+    "category": "Năng suất",
+    "theme": "focus"
+  },
+  {
+    "slug": "chia-chi-phi",
+    "title": "Chia chi phí",
+    "description": "Nhập số tiền và số người để chia đều hóa đơn đến từng đồng.",
+    "category": "Tiện ích",
+    "theme": "expense"
+  }
+]

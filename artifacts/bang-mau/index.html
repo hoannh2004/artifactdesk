@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phòng phối màu</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 22px; background: #281f35; color: #faf2fa; font: 16px system-ui, sans-serif; }
+  main { width: min(100%, 645px); }
+  h1 { margin: 0 0 6px; font-size: clamp(25px, 6vw, 41px); letter-spacing: -.045em; }
+  p { color: #d1bfd7; line-height: 1.5; margin: 0; }
+  .controls { display: flex; align-items: center; gap: 10px; margin: 21px 0 14px; }
+  input[type=color] { width: 42px; height: 37px; border: 1px solid #80698b; border-radius: 7px; background: #382b4a; cursor: pointer; padding: 3px; }
+  button { color: #f9eef9; border: 1px solid #80698b; border-radius: 7px; background: #443151; padding: 8px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+  button:hover { background: #60496c; }
+  .colors { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; border-radius: 12px; border: 1px solid #80698b; }
+  .swatch { min-width: 0; padding: 0; display: flex; flex-direction: column; align-items: stretch; border: 0; border-radius: 0; }
+  .sample { display: block; width: 100%; min-height: 105px; height: 23vh; max-height: 170px; }
+  output { padding: 9px 0; font: 12px ui-monospace, monospace; }
+  .copy-field { width: 100%; font: inherit; color: inherit; text-align: center; background: transparent; border: 0; padding: 9px 1px; }
+  .copy-box { display: flex; align-items: center; flex-direction: column; background: #382a46; }
+  .copy-box button { font-size: 11px; padding: 3px 5px; margin: 0 1px 7px; }
+  .swatch { cursor: default; }
+  #message { min-height: 24px; margin-top: 10px; font-size: 13px; }
+  @media(max-width: 390px) { .copy-field { font-size: 10px; } .sample { min-height: 78px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Phòng phối màu</h1>
+  <p>Chọn màu gốc rồi sao chép mã HEX bạn muốn dùng.</p>
+  <div class="controls"><label for="base">Màu gốc</label><input id="base" type="color" value="#bc81b9"><button type="button" id="random">Đổi ngẫu nhiên</button></div>
+  <div class="colors" id="colors" aria-label="Bảng màu"></div>
+  <p id="message" role="status"></p>
+</main>
+<script>
+  const base = document.querySelector('#base');
+  const message = document.querySelector('#message');
+  const colors = document.querySelector('#colors');
+  const slots = [];
+
+  for (let index = 0; index < 5; index++) {
+    const swatch = document.createElement('div');
+    swatch.className = 'swatch';
+    const sample = document.createElement('span');
+    sample.className = 'sample';
+    const box = document.createElement('div');
+    box.className = 'copy-box';
+    const code = document.createElement('input');
+    code.className = 'copy-field';
+    code.readOnly = true;
+    code.setAttribute('aria-label', `Mã HEX màu ${index + 1}`);
+    code.addEventListener('focus', () => code.select());
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Chép';
+    button.setAttribute('aria-label', `Sao chép mã màu ${index + 1}`);
+    button.addEventListener('click', () => {
+      code.focus();
+      code.select();
+      const copied = document.execCommand('copy');
+      message.textContent = copied ? 'Đã sao chép ' + code.value : 'Mã đã được chọn. Bạn có thể sao chép từ ô màu.';
+    });
+    box.append(code, button);
+    swatch.append(sample, box);
+    colors.append(swatch);
+    slots.push({ sample, code });
+  }
+
+  function blend(color, target, amount) {
+    const rgb = color.slice(1).match(/.{2}/g).map((part) => Number.parseInt(part, 16));
+    return '#' + rgb.map((channel, index) =>
+      Math.round(channel + (target[index] - channel) * amount).toString(16).padStart(2, '0')
+    ).join('').toUpperCase();
+  }
+
+  function render() {
+    const dark = [30, 17, 52];
+    const light = [255, 241, 206];
+    const values = [
+      blend(base.value, dark, .78), blend(base.value, dark, .42), base.value.toUpperCase(),
+      blend(base.value, light, .44), blend(base.value, light, .81)
+    ];
+    for (const [index, slot] of slots.entries()) {
+      slot.sample.style.background = values[index];
+      slot.code.value = values[index];
+    }
+    message.textContent = '';
+  }
+
+  base.addEventListener('input', render);
+  document.querySelector('#random').addEventListener('click', () => {
+    base.value = '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0');
+    render();
+  });
+  render();
+</script>
+</body>
+</html>
