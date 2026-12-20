@@ -1,0 +1,24 @@
+{
+  "name": "codex-gallery-lab-preview",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "npm ci",
+    "build": "npx @aws-amplifygen3/adapter-nextjs",
+    "output_directory": ".amplify"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Codex Gallery Lab Preview",
+      "emailAndPassword": {
+        "enabled": true,
+        "requireEmailVerification": true
+      },
+      "platform": {
+        "hostedUi": { "enabled": true }
+      }
+    }
+  }
+}
