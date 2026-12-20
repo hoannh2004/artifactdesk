@@ -89,19 +89,29 @@ for (const { username, password, role } of users) {
   if (!username || !password) continue;
   const lookup = path + '/users?' + new URLSearchParams({ username, exact: 'true' });
   let [user] = await (await admin(lookup)).json();
-  if (!user) {
-    await admin(path + '/users', 'POST', {
-      username,
-      enabled: true,
-      firstName: 'Gallery',
-      lastName: role === 'gallery-admin' ? 'Admin' : 'Member',
-      email: username + '@gallery.invalid',
-      emailVerified: true,
-      credentials: [{ type: 'password', value: password, temporary: false }]
-    });
-    [user] = await (await admin(lookup)).json();
+  if (user) {
+    const mappings = await (await admin(`${path}/users/${user.id}/role-mappings/realm`)).json();
+    if (!mappings.some((entry) => entry.name === role)) {
+      throw new Error('A configured initial account already exists without its expected role.');
+    }
+    continue;
   }
+  await admin(path + '/users', 'POST', {
+    username,
+    enabled: true,
+    firstName: 'Gallery',
+    lastName: role === 'gallery-admin' ? 'Admin' : 'Member',
+    email: username + '@gallery.invalid',
+    emailVerified: true,
+    credentials: [{ type: 'password', value: password, temporary: false }]
+  });
+  [user] = await (await admin(lookup)).json();
   const roleData = await (await admin(path + '/roles/' + role)).json();
   await admin(`${path}/users/${user.id}/role-mappings/realm`, 'POST', [roleData]);
 }
-console.log('Keycloak realm and initial roles are ready.');
+
+const realm = await (await admin(path)).json();
+if (!realm.registrationAllowed) {
+  await admin(path, 'PUT', { registrationAllowed: true });
+}
+console.log('Keycloak realm, registration and initial roles are ready.');

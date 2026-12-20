@@ -19,6 +19,8 @@ services:
         GALLERY_PORTAL: '1'
     image: ${GALLERY_IMAGE:-codex-artifact-gallery:local}
     read_only: true
+    environment:
+      GALLERY_API_ORIGIN: http://api:3001
     networks: [edge]
     restart: unless-stopped
 

@@ -46,6 +46,11 @@ spec:
           ports:
             - name: http
               containerPort: {{ $workload.port }}
+          {{- if eq $name "gallery" }}
+          env:
+            - name: GALLERY_API_ORIGIN
+              value: {{ printf "http://%s-api:3001" $root.Release.Name | quote }}
+          {{- end }}
           {{- if eq $name "api" }}
           envFrom:
             - secretRef:

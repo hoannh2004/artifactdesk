@@ -15,23 +15,22 @@ for (const [lang, prefix] of [['vi', ''], ['en', '/en']]) {
   const gallery = await home.text();
   assert.ok(gallery.includes(`<html lang="${lang}">`));
   assert.match(gallery, /Codex Gallery/);
+  assert.match(gallery, /id="welcome"/);
+  assert.doesNotMatch(gallery, /data-open-add|data-card/);
 
-  for (const entry of entries) {
-    const path = `${prefix}/a/${entry.slug}/`;
-    const detail = await fetchPage(path);
-    const html = await detail.text();
-    assert.match(html, /data-copy-link/);
-    if (entry.url) {
-      assert.match(html, /target="_blank"/);
-    } else {
-      const previewPath = `${prefix}/previews/${entry.slug}/`;
-      assert.ok(html.includes(`src="${previewPath}"`));
-      assert.match(html, /sandbox="allow-scripts"/);
-      const preview = await fetchPage(previewPath);
-      assert.match(preview.headers.get('content-security-policy') ?? '', /sandbox allow-scripts/);
-      assert.match(await preview.text(), /<!doctype html>/i);
-    }
+  const privatePaths = [
+    '/gallery/',
+    ...entries.flatMap((entry) => [
+      `/a/${entry.slug}/`,
+      ...(entry.url ? [] : [`/previews/${entry.slug}/`])
+    ])
+  ];
+  for (const path of privatePaths) {
+    const response = await fetch(new URL(prefix + path, origin), {
+      redirect: 'manual', signal: AbortSignal.timeout(10000)
+    });
+    assert.equal(response.status, 404, `${prefix + path} must be absent from the welcome deployment`);
   }
 }
 
-console.log(`Verified ${entries.length} artifacts in both languages.`);
+console.log('Verified both welcome pages and the absence of private artifact routes.');

@@ -79,6 +79,8 @@ button { cursor: pointer; }
 }
 .hero h1 em { color: var(--accent); font-style: normal; }
 .hero p { color: #c4c1d5; max-width: 395px; margin: 0; font-size: 16px; line-height: 1.65; }
+.welcome-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.hero .welcome-access { margin-top: 18px; font-size: 14px; }
 .hero-art {
   position: absolute;
   inset: 0 0 0 52%;

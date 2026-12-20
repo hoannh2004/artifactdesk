@@ -7,6 +7,10 @@ import { locales } from './locales.mjs';
 const { name } = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
 const repository = process.env.GALLERY_REPOSITORY;
 const privatePortal = process.env.GALLERY_PORTAL === '1';
+const externalPortal = process.env.GALLERY_PORTAL_ORIGIN ? new URL(process.env.GALLERY_PORTAL_ORIGIN) : null;
+if (externalPortal && (externalPortal.protocol !== 'https:' || externalPortal.href !== externalPortal.origin + '/')) {
+  throw new Error('GALLERY_PORTAL_ORIGIN must be an HTTPS origin.');
+}
 const entries = await readCatalog();
 const htmlEscape = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (value) => value.replace(/[&<>"']/g, (char) => htmlEscape[char]);
@@ -45,7 +49,6 @@ function page(lang, title, description, body, path = '/', actions = '') {
       <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><span class="brand-mark" aria-hidden="true">›<i></i></span>${escape(name)}</a>
       <div class="topbar-actions">
         <nav class="languages" aria-label="${text.language}">${switches}</nav>
-        ${privatePortal ? `<a class="button" href="/${lang}/login">${lang === 'en' ? 'Sign in' : 'Đăng nhập'}</a>` : ''}
       ${actions}
       </div>
     </div>
@@ -80,6 +83,29 @@ function card(entry, text) {
 
 function localized(entry, lang) {
   return lang === 'en' ? { ...entry, ...entry.en } : entry;
+}
+
+function welcomePage(lang) {
+  const text = locales[lang];
+  const portal = privatePortal ? '' : externalPortal?.origin;
+  const loginPath = portal === undefined ? null : escape(`${portal}/${lang}/login`);
+  const actions = loginPath === null
+    ? `<p class="welcome-access">${text.portalUnavailable}</p>`
+    : `<div class="welcome-actions">
+        <a class="button primary" href="${loginPath}">${text.signIn}</a>
+        <a class="button" href="${loginPath}?register=1">${text.register}</a>
+      </div>`;
+  return page(lang, `${name} · ${text.welcome}`, text.description, `
+  <main class="shell">
+    <section class="hero" aria-labelledby="welcome">
+      <div class="hero-art" aria-hidden="true"><i></i><i></i><i></i><i></i><div>›_</div></div>
+      <div class="hero-copy">
+        <h1 id="welcome">${text.welcome}</h1>
+        <p>${text.intro}</p>
+        ${actions}
+      </div>
+    </section>
+  </main>`);
 }
 
 function homePage(lang) {
@@ -126,7 +152,8 @@ function homePage(lang) {
       <button class="button primary" type="button" data-copy-prompt>${text.copyPrompt}</button>
       ${repository ? `<a class="button" href="${escape(repository + guidePath)}" target="_blank" rel="noopener noreferrer">${text.guide} ↗</a>` : ''}
     </div>
-  </dialog>`, '/', `<button type="button" class="button primary" data-open-add><span aria-hidden="true">+</span> ${text.add}</button>`);
+  </dialog>`, '/gallery/', `<a class="button" href="/${lang}/user">${text.account}</a>
+        <button type="button" class="button primary" data-open-add><span aria-hidden="true">+</span> ${text.add}</button>`);
 }
 
 function detail(entry, lang) {
@@ -143,7 +170,7 @@ function detail(entry, lang) {
 
   return page(lang, `${entry.title} · ${name}`, entry.description, `
     <main class="shell detail">
-      <a class="back" href="${text.prefix}/">← ${text.collection}</a>
+      <a class="back" href="${text.prefix}/gallery/">← ${text.collection}</a>
       <div class="detail-heading">
         <div><span class="category">${escape(entry.category)}</span><h1>${title}</h1><p>${escape(entry.description)}</p></div>
         <div class="detail-actions">${url ? '' : open}<button type="button" class="button primary" data-copy-link>${text.copyLink}</button></div>
@@ -174,9 +201,14 @@ for (const asset of ['style.css', 'app.js']) {
 for (const [lang, text] of Object.entries(locales)) {
   const languageDirectory = new URL(text.prefix ? text.prefix.slice(1) + '/' : '.', output);
   await mkdir(languageDirectory, { recursive: true });
-  await writeFile(new URL('index.html', languageDirectory), homePage(lang));
+  await writeFile(new URL('index.html', languageDirectory), welcomePage(lang));
   await writeFile(new URL('404.html', languageDirectory), page(lang, `${text.missing} · ${name}`, text.missingDescription,
     `<main class="shell detail"><div class="empty"><h1>${text.missing}</h1><a class="button" href="${text.prefix}/">${text.goHome}</a></div></main>`));
+
+  if (!privatePortal) continue;
+  const galleryDirectory = new URL('gallery/', languageDirectory);
+  await mkdir(galleryDirectory, { recursive: true });
+  await writeFile(new URL('index.html', galleryDirectory), homePage(lang));
 
   for (const entry of entries) {
     const directory = new URL(artifactPath(entry).slice(1), languageDirectory);
@@ -189,4 +221,6 @@ for (const [lang, text] of Object.entries(locales)) {
     }
   }
 }
-console.log(`Built ${name} with ${entries.length} artifacts in English and Vietnamese.`);
+console.log(privatePortal
+  ? `Built ${name} with ${entries.length} artifacts in English and Vietnamese.`
+  : `Built the ${name} welcome page in English and Vietnamese.`);

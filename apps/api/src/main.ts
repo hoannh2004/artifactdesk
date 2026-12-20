@@ -6,7 +6,7 @@ import type { Request, Response, NextFunction } from "express";
 import { collectDefaultMetrics, Histogram, register } from 'prom-client';
 import { AccessGuard } from './access.js';
 import { ArtifactEvents } from './events.js';
-import { VaultController, VaultService } from './vault.js';
+import { GallerySessionController, VaultController, VaultService } from './vault.js';
 import { settings } from './config.js';
 
 collectDefaultMetrics({ prefix: 'gallery_api_' });
@@ -31,7 +31,7 @@ class InfrastructureController {
 }
 
 @Module({
-  controllers: [VaultController, InfrastructureController],
+  controllers: [VaultController, GallerySessionController, InfrastructureController],
   providers: [AccessGuard, VaultService, ArtifactEvents]
 })
 class AppModule {}

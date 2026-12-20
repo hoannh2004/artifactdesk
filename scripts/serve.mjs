@@ -6,6 +6,10 @@ const previewHeaders = Object.fromEntries(config.headers[0].headers.map(({ key, 
 const mime = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '127.0.0.1';
+const sessionCheck = process.env.GALLERY_API_ORIGIN
+  ? new URL('/api/v1/gallery-session', process.env.GALLERY_API_ORIGIN)
+  : null;
+const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/app.js']);
 
 createServer(async (req, res) => {
   try {
@@ -18,7 +22,7 @@ createServer(async (req, res) => {
       res.writeHead(404).end();
       return;
     }
-    if (path === '/en' || /^\/(?:en\/)?(a|previews)\/[a-z0-9-]+$/.test(path)) {
+    if (path === '/en' || /^\/(?:en\/)?(?:gallery|(?:a|previews)\/[a-z0-9-]+)$/.test(path)) {
       res.writeHead(308, { Location: path + '/' }).end();
       return;
     }
@@ -28,6 +32,28 @@ createServer(async (req, res) => {
       return;
     }
     const file = path.endsWith('/') ? path + 'index.html' : path;
+    const protectedFile = !publicFiles.has(file);
+    if (protectedFile) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      if (!sessionCheck) {
+        res.writeHead(404).end();
+        return;
+      }
+      const response = await fetch(sessionCheck, {
+        headers: { Cookie: req.headers.cookie ?? '' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(3000)
+      }).catch(() => null);
+      if ([401, 403].includes(response?.status)) {
+        const locale = path.startsWith('/en/') ? 'en' : 'vi';
+        res.writeHead(302, { Location: `/${locale}/login?${new URLSearchParams({ next: path })}` }).end();
+        return;
+      }
+      if (response?.status !== 204) {
+        res.writeHead(503).end();
+        return;
+      }
+    }
     const body = await readFile(new URL('../dist' + file, import.meta.url));
     const headers = /^\/(?:en\/)?previews\//.test(path) ? previewHeaders : {};
     res.writeHead(200, {

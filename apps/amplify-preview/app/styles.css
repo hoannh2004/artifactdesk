@@ -16,12 +16,13 @@ header p { margin-bottom: 0; }
 section { margin-top: 1rem; background: #181923; overflow-wrap: anywhere; }
 form { display: grid; gap: .8rem; margin-block: 1.25rem; }
 label { display: grid; gap: .4rem; }
-input, button { min-height: 2.7rem; padding: .55rem .75rem; border-radius: .5rem; font: inherit; }
+input, button, .button { min-height: 2.7rem; padding: .55rem .75rem; border-radius: .5rem; font: inherit; }
 input { width: 100%; color: inherit; background: #101117; border: 1px solid #56506a; }
-button { width: fit-content; border: 1px solid #cabeff; color: #211b3d; background: #cabeff; cursor: pointer; font-weight: 650; }
+button, .button { width: fit-content; border: 1px solid #cabeff; color: #211b3d; background: #cabeff; cursor: pointer; font-weight: 650; text-decoration: none; }
 button:disabled { opacity: .7; cursor: wait; }
-button.secondary { color: inherit; background: #20212d; border-color: #56506a; }
+.secondary { color: inherit; background: #20212d; border-color: #56506a; }
 .actions, .heading { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
 .heading { justify-content: space-between; }
 a { color: #d9cfff; }
+[aria-current="page"] { font-weight: 750; }
 :focus-visible { outline: 2px solid #ddd2ff; outline-offset: 3px; }

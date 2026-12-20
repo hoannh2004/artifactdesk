@@ -3,6 +3,12 @@ import config from './identity.generated.json';
 
 let session: Promise<Keycloak> | undefined;
 
+export class PrivateApiError extends Error {
+  constructor(readonly status: number) {
+    super(`Vault request returned ${status}`);
+  }
+}
+
 export function connectIdentity(locale: string) {
   if (!session) {
     const keycloak = new Keycloak({
@@ -33,6 +39,7 @@ export async function privateApi<T>(keycloak: Keycloak, path: string, body?: unk
     },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  if (!response.ok) throw new Error(`Vault request returned ${response.status}`);
+  if (!response.ok) throw new PrivateApiError(response.status);
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }

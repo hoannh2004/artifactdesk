@@ -1,12 +1,13 @@
 import {
-  BadRequestException, Body, Controller, Get, Injectable, NotFoundException,
-  OnModuleDestroy, OnModuleInit, Param, ParseUUIDPipe, Post, Req, UseGuards, type PipeTransform
+  BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, NotFoundException,
+  OnModuleDestroy, OnModuleInit, Param, ParseUUIDPipe, Post, Req, Res, UnauthorizedException, UseGuards, type PipeTransform
 } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type Artifact } from './generated/prisma/client.js';
 import { Redis } from 'ioredis';
 import { Queue, Worker } from 'bullmq';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { Request, Response } from 'express';
 import { AccessGuard, requireAdmin, type Identity, type SecuredRequest } from './access.js';
 import { ArtifactEvents } from './events.js';
 import { settings } from './config.js';
@@ -15,6 +16,17 @@ import { seal, open, storeArtifact, readArtifact, removeArtifact } from './stora
 type Details = { title: string; description: string };
 type Upload = Details & { html: string; shared: boolean; viewerId: string | null };
 const queueName = 'verify-artifact';
+const secureCookie = settings.origin.startsWith('https:');
+const galleryCookie = secureCookie ? '__Host-gallery-session' : 'gallery-session';
+const galleryCookieOptions = { httpOnly: true, secure: secureCookie, sameSite: 'lax', path: '/' } as const;
+const gallerySessionKey = (token: string) => 'gallery:browser-session:' + createHash('sha256').update(token).digest('hex');
+
+function browserSession(request: Request) {
+  const cookie = request.headers.cookie?.split(';').map((value) => value.trim())
+    .find((value) => value.startsWith(galleryCookie + '='));
+  const token = cookie?.slice(galleryCookie.length + 1);
+  return token && /^[a-zA-Z0-9_-]{43}$/.test(token) ? token : undefined;
+}
 const metadataContext = (id: string) => `metadata/${id}`;
 const publicArtifact = (record: Artifact) => ({
   id: record.id,
@@ -113,6 +125,22 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
     return { username: identity.username, admin: identity.admin };
   }
 
+  async openBrowserSession(identity: Identity) {
+    const maxAge = identity.expiresAt - Date.now();
+    if (maxAge <= 0) throw new UnauthorizedException();
+    const token = randomBytes(32).toString('base64url');
+    await this.queueRedis.set(gallerySessionKey(token), identity.id, 'PX', maxAge);
+    return { token, maxAge };
+  }
+
+  async verifyBrowserSession(token: string | undefined) {
+    if (!token || !(await this.queueRedis.exists(gallerySessionKey(token)))) throw new UnauthorizedException();
+  }
+
+  async closeBrowserSession(token: string | undefined) {
+    if (token) await this.queueRedis.del(gallerySessionKey(token));
+  }
+
   async members() {
     return this.db.member.findMany({ orderBy: { username: 'asc' }, select: { id: true, username: true } });
   }
@@ -155,6 +183,34 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException();
     }
     return { html: await readArtifact(id) };
+  }
+}
+
+@Controller('api/v1/gallery-session')
+export class GallerySessionController {
+  constructor(private readonly vault: VaultService) {}
+
+  @Post()
+  @HttpCode(204)
+  @UseGuards(AccessGuard)
+  async open(@Req() request: SecuredRequest, @Res({ passthrough: true }) response: Response) {
+    if (request.headers.origin !== settings.origin) throw new ForbiddenException();
+    const { token, maxAge } = await this.vault.openBrowserSession(request.identity);
+    response.cookie(galleryCookie, token, { ...galleryCookieOptions, maxAge });
+  }
+
+  @Get()
+  @HttpCode(204)
+  async verify(@Req() request: Request) {
+    await this.vault.verifyBrowserSession(browserSession(request));
+  }
+
+  @Delete()
+  @HttpCode(204)
+  async close(@Req() request: Request, @Res({ passthrough: true }) response: Response) {
+    if (request.headers.origin !== settings.origin) throw new ForbiddenException();
+    await this.vault.closeBrowserSession(browserSession(request));
+    response.clearCookie(galleryCookie, galleryCookieOptions);
   }
 }
 

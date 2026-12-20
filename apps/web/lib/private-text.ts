@@ -1,8 +1,9 @@
 export const privateText = {
   vi: {
-    gallery: 'Bộ sưu tập công khai', admin: 'Quản trị kho', user: 'Kho riêng', login: 'Đăng nhập',
+    gallery: 'Vào thư viện', admin: 'Quản trị kho', user: 'Kho riêng', login: 'Đăng nhập', register: 'Đăng ký',
     logout: 'Đăng xuất', loading: 'Đang kết nối…', private: 'Kho artifact riêng tư',
-    loginDescription: 'Đăng nhập bằng tài khoản được cấp để xem artifact đã chia sẻ với bạn.',
+    loginDescription: 'Đăng nhập hoặc tạo tài khoản để yêu cầu quyền truy cập thư viện lab.',
+    awaitingAccess: 'Tài khoản của bạn đang chờ quản trị viên lab cấp quyền truy cập.',
     denied: 'Tài khoản của bạn chỉ có quyền xem kho người dùng.',
     error: 'Không thể hoàn tất yêu cầu. Hãy thử lại.',
     publish: 'Đăng artifact', publishing: 'Đang lưu…', title: 'Tiêu đề', description: 'Mô tả',
@@ -14,9 +15,10 @@ export const privateText = {
     close: 'Đóng bản xem trước', overview: 'Artifact đã lưu', language: 'Ngôn ngữ'
   },
   en: {
-    gallery: 'Public gallery', admin: 'Vault administration', user: 'Private vault', login: 'Sign in',
+    gallery: 'Open the library', admin: 'Vault administration', user: 'Private vault', login: 'Sign in', register: 'Create an account',
     logout: 'Sign out', loading: 'Connecting…', private: 'Private artifact vault',
-    loginDescription: 'Sign in with your assigned account to view artifacts shared with you.',
+    loginDescription: 'Sign in or create an account to request access to the lab library.',
+    awaitingAccess: 'Your account is waiting for a lab administrator to grant access.',
     denied: 'Your account has access to the user vault.',
     error: 'The request could not be completed. Try again.',
     publish: 'Publish artifact', publishing: 'Saving…', title: 'Title', description: 'Description',

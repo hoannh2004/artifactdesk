@@ -1,18 +1,20 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type Keycloak from 'keycloak-js';
 import { io } from 'socket.io-client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { connectIdentity, privateApi } from '@/lib/identity';
+import { connectIdentity, privateApi, PrivateApiError } from '@/lib/identity';
 import { privateText } from '@/lib/private-text';
 
 const HtmlEditor = dynamic(() => import('./html-editor').then((module) => module.HtmlEditor), { ssr: false });
 const previewPolicy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
 const initialHtml = '<!doctype html>\n<html>\n<body>\n  <h1>Artifact</h1>\n</body>\n</html>';
+const returnPathKey = 'gallery.returnPath';
+const allowedReturnPath = /^\/(?:en\/)?(?:gallery|(?:a|previews)\/[a-z0-9-]+)\/(?:index\.html)?$/;
 type Member = { id: string; username: string };
 type User = { username: string; admin: boolean };
 type Artifact = {
@@ -28,8 +30,11 @@ type Artifact = {
 export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login' | 'admin' | 'user' }) {
   const text = privateText[locale];
   const home = locale === 'vi' ? '/' : '/en/';
+  const gallery = home + 'gallery/';
   const [identity, setIdentity] = useState<Keycloak>();
   const [user, setUser] = useState<User>();
+  const [awaitingAccess, setAwaitingAccess] = useState(false);
+  const registrationStarted = useRef(false);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [alert, setAlert] = useState('');
@@ -51,12 +56,37 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
     connectIdentity(locale).then(async (adapter) => {
       if (!active) return;
       setIdentity(adapter);
-      if (!adapter.authenticated) return;
+      const query = new URLSearchParams(window.location.search);
+      const requestedPath = query.get('next');
+      const loginUri = window.location.origin + '/' + locale + '/login';
+      if (!adapter.authenticated) {
+        if (portal === 'login' && query.get('register') === '1' && !registrationStarted.current) {
+          registrationStarted.current = true;
+          sessionStorage.setItem(returnPathKey, gallery);
+          await adapter.register({ redirectUri: loginUri, locale });
+        }
+        return;
+      }
       const account = await privateApi<User>(adapter, 'session');
-      if (active) setUser(account);
-    }).catch(() => { if (active) setAlert(text.error); });
+      await privateApi<void>(adapter, 'gallery-session', {});
+      if (!active) return;
+      setUser(account);
+      if (portal === 'login') {
+        const returnPath = requestedPath ?? sessionStorage.getItem(returnPathKey);
+        sessionStorage.removeItem(returnPathKey);
+        if (returnPath && allowedReturnPath.test(returnPath)) window.location.replace(returnPath);
+      }
+    }).catch((error: unknown) => {
+      if (!active) return;
+      if (error instanceof PrivateApiError && error.status === 403) {
+        sessionStorage.removeItem(returnPathKey);
+        setAwaitingAccess(true);
+      } else {
+        setAlert(text.error);
+      }
+    });
     return () => { active = false; };
-  }, [locale, text.error]);
+  }, [gallery, locale, portal, text.error]);
 
   useEffect(() => {
     if (!identity || !canUsePortal || portal === 'login') return;
@@ -134,10 +164,30 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
     }
   }
 
-  function login() {
+  async function signIn(register = false) {
     if (!identity) return;
-    const target = portal === 'admin' ? 'admin' : 'user';
-    void identity.login({ redirectUri: `${window.location.origin}/${locale}/${target}`, locale });
+    const target = register ? 'login' : portal;
+    if (target === 'login') {
+      const requestedPath = new URLSearchParams(window.location.search).get('next');
+      sessionStorage.setItem(returnPathKey, requestedPath && allowedReturnPath.test(requestedPath) ? requestedPath : gallery);
+    }
+    const options = { redirectUri: `${window.location.origin}/${locale}/${target}`, locale };
+    try {
+      await (register ? identity.register(options) : identity.login(options));
+    } catch {
+      setAlert(text.error);
+    }
+  }
+
+  async function signOut() {
+    if (!identity) return;
+    try {
+      const result = await fetch('/api/v1/gallery-session', { method: 'DELETE' });
+      if (!result.ok) throw new Error('The browser session could not be closed.');
+      await identity.logout({ redirectUri: window.location.origin + home });
+    } catch {
+      setAlert(text.error);
+    }
   }
 
   return <div className="mx-auto min-h-dvh max-w-6xl px-4 sm:px-8">
@@ -146,9 +196,7 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
       <nav aria-label={text.language} className="flex items-center gap-3 text-sm">
         <a href={`/vi/${portal}`} lang="vi" aria-current={locale === 'vi' ? 'page' : undefined}>VI</a>
         <a href={`/en/${portal}`} lang="en" aria-current={locale === 'en' ? 'page' : undefined}>EN</a>
-        {signedIn && <Button variant="outline" onClick={() => void identity?.logout({
-          redirectUri: window.location.origin + home
-        })}>{text.logout}</Button>}
+        {(signedIn || awaitingAccess) && <Button variant="outline" onClick={() => void signOut()}>{text.logout}</Button>}
       </nav>
     </header>
     <main className="space-y-6 py-9">
@@ -157,17 +205,25 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
         {signedIn && <span className="text-sm text-zinc-300">{user?.username}</span>}
       </div>
       {alert && <p role="alert" className="rounded-md border border-rose-900 p-3 text-rose-200">{alert}</p>}
-      {!signedIn && <Card className="max-w-lg space-y-4">
+      {awaitingAccess && <Card className="max-w-lg"><p>{text.awaitingAccess}</p></Card>}
+      {!signedIn && !awaitingAccess && <Card className="max-w-lg space-y-4">
         <p className="text-zinc-300">{identity ? text.loginDescription : text.loading}</p>
-        <Button disabled={!identity} onClick={login}>{text.login}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!identity} onClick={() => void signIn()}>{text.login}</Button>
+          <Button variant="outline" disabled={!identity} onClick={() => void signIn(true)}>{text.register}</Button>
+        </div>
       </Card>}
       {signedIn && (portal === 'login' || !canUsePortal) && <Card className="flex flex-wrap gap-3">
         {!canUsePortal && <p>{text.denied}</p>}
+        <Button asChild><a href={gallery}>{text.gallery}</a></Button>
         <Button asChild><a href={`/${locale}/user`}>{text.user}</a></Button>
         {user?.admin && <Button asChild variant="outline"><a href={`/${locale}/admin`}>{text.admin}</a></Button>}
       </Card>}
       {canUsePortal && portal !== 'login' && <>
-        {user?.admin && !admin && <Button asChild variant="outline"><a href={`/${locale}/admin`}>{text.access}</a></Button>}
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><a href={gallery}>{text.gallery}</a></Button>
+          {user?.admin && !admin && <Button asChild variant="outline"><a href={`/${locale}/admin`}>{text.access}</a></Button>}
+        </div>
         {admin && <Card>
           <h2 className="mb-4 text-xl font-semibold">{text.publish}</h2>
           <form onSubmit={publish} className="space-y-4">
