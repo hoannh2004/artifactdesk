@@ -53,13 +53,18 @@ jobs:
             echo "::error::Vercel deployment failed. Check the private Vercel dashboard."
             exit 1
           fi
-          curl --fail --silent --retry 12 --retry-all-errors --retry-delay 2 --max-time 8 \
-            --output /dev/null "$gallery_url/" || { echo "::error::The private deployment URL did not become reachable."; exit 1; }
-          node scripts/smoke.mjs "$gallery_url" > "$RUNNER_TEMP/vercel-smoke.log" 2>&1 || {
-            echo "::error::The deployed gallery failed its HTTP smoke test."
-            exit 1
-          }
-          printf '### Vercel %s verified\n' "$GALLERY_ENV" >> "$GITHUB_STEP_SUMMARY"
+          # The alias can keep responding while its edge routes switch to the new deploy.
+          for attempt in {1..12}; do
+            if node scripts/smoke.mjs "$gallery_url" > "$RUNNER_TEMP/vercel-smoke.log" 2>&1; then
+              printf '### Vercel %s verified\n' "$GALLERY_ENV" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [[ "$attempt" != 12 ]]; then
+              sleep 2
+            fi
+          done
+          echo "::error::The deployed gallery failed its HTTP smoke test."
+          exit 1
   publish:
     name: Publish images for ${{ github.ref_name == 'main' && 'production' || 'develop' }}
     runs-on: ubuntu-latest
