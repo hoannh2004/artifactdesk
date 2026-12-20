@@ -2,7 +2,9 @@
 
 English · [Tiếng Việt](README.vi.md)
 
-Codex Gallery has a bilingual public collection and a private vault. The public site runs on Vercel. The Docker stack adds Keycloak sign-in, an administration portal, and a member portal behind Traefik.
+Codex Gallery is a shared lab library for documents, slides, interactive tools, and other resources. Its bilingual public collection runs on Vercel. The Docker stack adds a private vault with Keycloak sign-in and separate portals for administrators and members.
+
+The project roadmap includes MCP uploads and downloads for AI agents, with access scoped to each lab group.
 
 ## Run with Docker
 
@@ -19,16 +21,15 @@ Grafana is available locally at [localhost:3001](http://localhost:3001) when the
 
 The private admin portal accepts HTML in a local Monaco editor and can share an artifact with all members or with one person. Members appear in the admin list after their first sign-in. The NestJS API authorizes each read, encrypts content before upload to MinIO and encrypts artifact metadata in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Private previews render HTML in a sandbox with scripts disabled.
 
-For the public collection, add a standalone HTML file or an HTTPS URL.
+For the public collection, add a standalone HTML file or an HTTPS link to a published resource. Write the title, description, and category in either Vietnamese or English.
 
 ```sh
-npm run add -- --slug weekly-planner --title 'Kế hoạch tuần' \
-  --description 'Sắp xếp công việc theo ngày.' --category 'Năng suất' \
-  --title-en 'Weekly Planner' --description-en 'Organize your work by day.' \
-  --category-en 'Productivity' --file ./weekly-planner.html
+npm run add -- --slug weekly-planner --title 'Weekly Planner' \
+  --description 'Organize your work by day.' --category 'Productivity' \
+  --file ./weekly-planner.html
 ```
 
-Use `--file-en` for a separate English HTML file. Shareable routes are `/a/<slug>/` and `/en/a/<slug>/`. Run `npm run dev` for the public site without Docker.
+To add an English translation to a Vietnamese entry, use `--title-en`, `--description-en`, and `--category-en` together. Use `--file-en` for a separate English HTML file. Shareable routes are `/a/<slug>/` and `/en/a/<slug>/`. Run `npm run dev` for the public site without Docker.
 
 ## Environments
 
