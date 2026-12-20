@@ -11,11 +11,12 @@
   },
   "backend": {
     "auth": {
-      "appName": "Codex Gallery Lab Preview",
+      "appName": "ArtifactDesk",
       "emailAndPassword": {
         "enabled": true,
         "requireEmailVerification": true
       },
+      "emailVerification": { "sendOnSignIn": false },
       "platform": {
         "hostedUi": { "enabled": true }
       }

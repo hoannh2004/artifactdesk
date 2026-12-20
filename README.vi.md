@@ -2,7 +2,7 @@
 
 [English](README.md) · Tiếng Việt
 
-Codex Gallery là thư viện dùng chung cho nhóm lab, gồm tài liệu, slide, công cụ tương tác và các tài nguyên khác. Vercel chạy trang chào mừng song ngữ. Docker cung cấp thư viện và kho riêng với đăng nhập Keycloak, cổng quản trị và cổng thành viên.
+ArtifactDesk là thư viện cho tài liệu, slide, báo cáo và artifact tương tác. Vercel chạy trang web song ngữ. Amplify quản lý tài khoản, xác minh email và lưu liên kết riêng của từng tài khoản trong PostgreSQL. Docker cung cấp kho riêng dùng Keycloak với cổng quản trị và cổng thành viên.
 
 Dự án hướng đến việc cho phép các AI agent tải lên và tải xuống qua MCP theo quyền của từng nhóm lab.
 
@@ -19,7 +19,9 @@ Grafana chạy tại [localhost:3001](http://localhost:3001) khi bật profile g
 
 ## Kết nối trang chào mừng với cổng đăng nhập
 
-Đặt địa chỉ gốc HTTPS của cổng vào biến `GALLERY_PORTAL_ORIGIN` trong dự án Vercel rồi triển khai lại. Cổng Docker/K3s và [Amplify Preview](apps/amplify-preview) đều hỗ trợ các liên kết đăng nhập tiếng Việt và tiếng Anh từ trang chào mừng. Amplify Preview xác minh email qua AWS và lưu danh sách liên kết riêng của từng tài khoản trong PostgreSQL do AWS quản lý.
+Để trang đăng nhập, đăng ký và trang chào mừng cùng tên miền, đặt `AMPLIFY_BACKEND_URL` và `AMPLIFY_BACKEND_PUBLISHABLE_KEY` trong dự án Vercel của môi trường tương ứng. Dùng khóa công khai từ bản triển khai Amplify. Thêm đúng địa chỉ gốc HTTPS của Vercel vào `backend.auth.trustedOrigins` trong cấu hình triển khai Amplify lưu ngoài Git, rồi triển khai môi trường Amplify trước khi triển khai Vercel. Giữ cấu hình `requireEmailVerification` bật.
+
+Với cổng Docker/K3s hoặc Amplify chạy trên tên miền riêng, đặt địa chỉ gốc HTTPS của cổng vào `GALLERY_PORTAL_ORIGIN`. Trang chào mừng tạo liên kết sang cổng đó khi chưa đặt hai biến backend Amplify.
 
 ## Thêm artifact
 

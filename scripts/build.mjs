@@ -1,12 +1,21 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { artifactFile, readCatalog } from './catalog.mjs';
-
-const output = new URL('../dist/', import.meta.url);
 import { locales } from './locales.mjs';
 
-const { name } = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
+const output = new URL('../dist/', import.meta.url);
 const repository = process.env.GALLERY_REPOSITORY;
 const privatePortal = process.env.GALLERY_PORTAL === '1';
+const backendUrl = process.env.AMPLIFY_BACKEND_URL;
+const publishableKey = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
+const unifiedPortal = !privatePortal && Boolean(backendUrl || publishableKey);
+const endpoint = unifiedPortal ? URL.parse(backendUrl ?? '') : null;
+if (unifiedPortal && (!endpoint || !isPublishableKey(publishableKey) || endpoint.href !== endpoint.origin + '/'
+  || (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(endpoint.hostname))))) {
+  throw new Error('Set AMPLIFY_BACKEND_URL to an HTTPS origin and AMPLIFY_BACKEND_PUBLISHABLE_KEY to the branch publishable key.');
+}
+const portalText = unifiedPortal ? (await import('../apps/amplify-preview/app/text.js')).text : null;
+const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
+const name = unifiedPortal ? 'ArtifactDesk' : config.name;
 const externalPortal = process.env.GALLERY_PORTAL_ORIGIN ? new URL(process.env.GALLERY_PORTAL_ORIGIN) : null;
 if (externalPortal && (externalPortal.protocol !== 'https:' || externalPortal.href !== externalPortal.origin + '/')) {
   throw new Error('GALLERY_PORTAL_ORIGIN must be an HTTPS origin.');
@@ -17,17 +26,32 @@ const escape = (value) => value.replace(/[&<>"']/g, (char) => htmlEscape[char]);
 const artifactPath = (entry) => `/a/${entry.slug}/`;
 const previewPath = (entry) => `/previews/${entry.slug}/`;
 
+function isPublishableKey(key) {
+  if (!key) return false;
+  if (key.startsWith('hpk_v1.')) return true;
+  const [header, payload, signature, extra] = key.split('.');
+  if (!header || !payload || !signature || extra !== undefined) return false;
+  try {
+    const decoded = JSON.parse(Buffer.from(header, 'base64url'));
+    const claims = JSON.parse(Buffer.from(payload, 'base64url'));
+    return decoded.kid === 'amplifygen3-apikey-hmac-v1'
+      && claims['https://amplifygen3.aws/claims/apikey_type'] === 'publishable';
+  } catch {
+    return false;
+  }
+}
+
 const previews = {
   palette: '<div class="swatches"><i></i><i></i><i></i><i></i><i></i></div>',
   focus: '<div class="timer-ring"><span>25:00</span><small>TẬP TRUNG</small></div>',
   expense: '<div class="receipt"><span>MỖI NGƯỜI</span><strong>187.500 <small>₫</small></strong><i></i><i></i></div>'
 };
 
-function page(lang, title, description, body, path = '/', actions = '') {
+function page(lang, title, description, body, path = '/', actions = '', portalRoute = '') {
   const text = locales[lang];
   const home = text.prefix + '/';
   const switches = Object.entries(locales).map(([code, locale]) =>
-    `<a href="${locale.prefix}${path}" lang="${code}" hreflang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
+    `<a href="${portalRoute ? `/${code}/${portalRoute}/` : locale.prefix + path}" lang="${code}" hreflang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
   ).join('');
 
   return `<!doctype html>
@@ -40,6 +64,9 @@ function page(lang, title, description, body, path = '/', actions = '') {
   <meta property="og:description" content="${escape(description)}">
   <meta name="theme-color" content="#101117">
   <title>${escape(title)}</title>
+  ${unifiedPortal ? `<meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src ${escape(endpoint.origin)}; base-uri 'none'; form-action 'none'">
+  ${portalRoute || path === '/' ? '<script type="module" src="/portal.js"></script>' : ''}` : ''}
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -87,25 +114,41 @@ function localized(entry, lang) {
 
 function welcomePage(lang) {
   const text = locales[lang];
-  const portal = privatePortal ? '' : externalPortal?.origin;
-  const loginPath = portal === undefined ? null : escape(`${portal}/${lang}/login`);
+  const welcome = unifiedPortal ? (lang === 'vi' ? 'Chào mừng đến với ArtifactDesk' : 'Welcome to ArtifactDesk') : text.welcome;
+  const intro = unifiedPortal
+    ? lang === 'vi' ? 'Lưu liên kết đến tài liệu, slide, báo cáo và artifact trong thư viện cá nhân.'
+      : 'Save links to documents, slides, reports, and artifacts in your personal library.'
+    : text.intro;
+  const portal = privatePortal || unifiedPortal ? '' : externalPortal?.origin;
+  const loginPath = portal === undefined ? null : escape(`${portal}/${lang}/login${unifiedPortal ? '/' : ''}`);
   const actions = loginPath === null
     ? `<p class="welcome-access">${text.portalUnavailable}</p>`
     : `<div class="welcome-actions">
         <a class="button primary" href="${loginPath}">${text.signIn}</a>
         <a class="button" href="${loginPath}?register=1">${text.register}</a>
       </div>`;
-  return page(lang, `${name} · ${text.welcome}`, text.description, `
+  return page(lang, `${name} · ${unifiedPortal ? text.home : welcome}`, unifiedPortal ? intro : text.description, `
   <main class="shell">
     <section class="hero" aria-labelledby="welcome">
       <div class="hero-art" aria-hidden="true"><i></i><i></i><i></i><i></i><div>›_</div></div>
       <div class="hero-copy">
-        <h1 id="welcome">${text.welcome}</h1>
-        <p>${text.intro}</p>
+        <h1 id="welcome">${welcome}</h1>
+        <p>${intro}</p>
         ${actions}
       </div>
     </section>
   </main>`);
+}
+
+function portalPage(lang, route) {
+  const copy = portalText[lang];
+  const title = route === 'login' ? copy.signIn : copy.library;
+  return page(lang, `${title} · ${name}`, copy.description, `
+  <main class="shell portal">
+    <section class="portal-panel" data-portal="${route}">
+      <p role="status">${copy.checking}</p>
+    </section>
+  </main>`, '/', '', route);
 }
 
 function homePage(lang) {
@@ -197,6 +240,10 @@ await mkdir(output, { recursive: true });
 for (const asset of ['style.css', 'app.js']) {
   await copyFile(new URL(`../site/${asset}`, import.meta.url), new URL(asset, output));
 }
+if (unifiedPortal) {
+  const { buildPortal } = await import('../apps/amplify-preview/portal/build.mjs');
+  await buildPortal(output, endpoint.origin, publishableKey);
+}
 
 for (const [lang, text] of Object.entries(locales)) {
   const languageDirectory = new URL(text.prefix ? text.prefix.slice(1) + '/' : '.', output);
@@ -204,6 +251,14 @@ for (const [lang, text] of Object.entries(locales)) {
   await writeFile(new URL('index.html', languageDirectory), welcomePage(lang));
   await writeFile(new URL('404.html', languageDirectory), page(lang, `${text.missing} · ${name}`, text.missingDescription,
     `<main class="shell detail"><div class="empty"><h1>${text.missing}</h1><a class="button" href="${text.prefix}/">${text.goHome}</a></div></main>`));
+
+  if (unifiedPortal) {
+    for (const route of ['login', 'library']) {
+      const directory = new URL(`${lang}/${route}/`, output);
+      await mkdir(directory, { recursive: true });
+      await writeFile(new URL('index.html', directory), portalPage(lang, route));
+    }
+  }
 
   if (!privatePortal) continue;
   const galleryDirectory = new URL('gallery/', languageDirectory);

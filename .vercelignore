@@ -1,6 +1,14 @@
 .env
 .env.*
-apps/
+apps/api/
+apps/web/
+apps/amplify-preview/.env*
+apps/amplify-preview/.amplify/
+apps/amplify-preview/.next/
+apps/amplify-preview/.secrets/
+apps/amplify-preview/amplify.local.json
+apps/amplify-preview/cache/
+apps/amplify-preview/node_modules/
 infra/
 compose.yaml
 Dockerfile

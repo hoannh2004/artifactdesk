@@ -2,7 +2,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
-const previewHeaders = Object.fromEntries(config.headers[0].headers.map(({ key, value }) => [key, value]));
+const previewHeaders = Object.fromEntries(config.headers.find(({ source }) => source.includes('/previews/'))
+  .headers.map(({ key, value }) => [key, value]));
 const mime = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '127.0.0.1';
@@ -10,10 +11,16 @@ const sessionCheck = process.env.GALLERY_API_ORIGIN
   ? new URL('/api/v1/gallery-session', process.env.GALLERY_API_ORIGIN)
   : null;
 const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/app.js']);
+if (process.env.GALLERY_PORTAL !== '1' && process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY) {
+  publicFiles.add('/portal.js');
+  for (const locale of ['vi', 'en']) {
+    for (const route of ['login', 'library']) publicFiles.add(`/${locale}/${route}/index.html`);
+  }
+}
 
 createServer(async (req, res) => {
   try {
-    const path = new URL(req.url, 'http://localhost').pathname;
+    const { pathname: path, search } = new URL(req.url, 'http://localhost');
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end();
       return;
@@ -22,8 +29,9 @@ createServer(async (req, res) => {
       res.writeHead(404).end();
       return;
     }
-    if (path === '/en' || /^\/(?:en\/)?(?:gallery|(?:a|previews)\/[a-z0-9-]+)$/.test(path)) {
-      res.writeHead(308, { Location: path + '/' }).end();
+    if (path === '/en' || publicFiles.has(path + '/index.html')
+      || /^\/(?:en\/)?(?:gallery|(?:a|previews)\/[a-z0-9-]+)$/.test(path)) {
+      res.writeHead(308, { Location: path + '/' + search }).end();
       return;
     }
     const redirect = config.redirects.find(({ source }) => source === path);
