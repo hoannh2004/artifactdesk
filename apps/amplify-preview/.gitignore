@@ -1,4 +1,7 @@
 /.amplify/
+/.next/
+/.env
+/.env.*
 
 .secrets/
 /amplify.local.json
