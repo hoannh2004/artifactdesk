@@ -7,7 +7,7 @@ Provision PostgreSQL, Redis, MinIO and Keycloak with persistent storage. Run the
 Create the runtime secret from an environment file containing only `GALLERY_PUBLIC_ORIGIN`, `DATABASE_URL`, `REDIS_URL`, `KEYCLOAK_INTERNAL_URL`, `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` and `ARTIFACT_ENCRYPTION_KEY`.
 
 ```sh
-kubectl --namespace gallery-develop create secret generic codex-gallery-runtime \
+kubectl --namespace gallery-develop create secret generic artifactdesk-runtime \
   --from-env-file=.env.k3s.develop
 helm upgrade --install gallery infra/k3s \
   --namespace gallery-develop \

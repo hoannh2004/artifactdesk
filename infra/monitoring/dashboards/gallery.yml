@@ -1,6 +1,6 @@
 apiVersion: 1
 providers:
-  - name: Codex Gallery
+  - name: ArtifactDesk
     type: file
     allowUiUpdates: false
     options:

@@ -1,6 +1,6 @@
 host: ""
 tlsSecret: ""
-runtimeSecret: codex-gallery-runtime
+runtimeSecret: artifactdesk-runtime
 imagePullSecrets: []
 identityService: keycloak
 identityPort: 8080

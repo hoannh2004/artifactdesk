@@ -1,5 +1,5 @@
 {
-  "realm": "codex-gallery",
+  "realm": "artifactdesk",
   "clientId": "gallery-web",
   "audience": "gallery-api"
 }

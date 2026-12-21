@@ -1,7 +1,7 @@
 {
   "name": "ArtifactDesk",
   "vault": {
-    "bucket": "codex-gallery",
+    "bucket": "artifactdesk",
     "region": "us-east-1",
     "maxArtifactBytes": 2097152,
     "sessionLifetimeSeconds": 28800

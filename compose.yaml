@@ -1,3 +1,5 @@
+name: artifactdesk
+
 services:
   proxy:
     image: traefik:v3.6
