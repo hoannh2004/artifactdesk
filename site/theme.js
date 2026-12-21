@@ -2,15 +2,15 @@
   const key = 'artifactdesk.theme';
   const system = window.matchMedia('(prefers-color-scheme: dark)');
   let theme = 'system';
-  let select;
+  let options = [];
 
   function apply(value) {
     theme = value === 'light' || value === 'dark' ? value : 'system';
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
-      'content', theme === 'dark' || (theme === 'system' && system.matches) ? '#111c2b' : '#f5faff'
+      'content', theme === 'dark' || (theme === 'system' && system.matches) ? '#1a1a19' : '#ffffff'
     );
-    if (select) select.value = theme;
+    for (const option of options) option.setAttribute('aria-pressed', String(option.dataset.themeOption === theme));
   }
 
   try {
@@ -25,12 +25,13 @@
   system.addEventListener('change', () => { if (theme === 'system') apply(theme); });
 
   document.addEventListener('DOMContentLoaded', () => {
-    select = document.querySelector('[data-theme-select]');
-    if (!select) return;
-    select.value = theme;
-    select.addEventListener('change', () => {
-      apply(select.value);
-      try { localStorage.setItem(key, theme); } catch { /* The choice still applies to this page. */ }
-    });
+    options = [...document.querySelectorAll('[data-theme-option]')];
+    for (const option of options) {
+      option.addEventListener('click', () => {
+        apply(option.dataset.themeOption);
+        try { localStorage.setItem(key, theme); } catch { /* The choice still applies to this page. */ }
+      });
+    }
+    apply(theme);
   });
 })();

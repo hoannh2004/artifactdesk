@@ -1,5 +1,6 @@
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { artifactFile, readCatalog } from './catalog.mjs';
+import { homeBody, homeIntro } from './home.mjs';
 import { locales } from './locales.mjs';
 
 const output = new URL('../dist/', import.meta.url);
@@ -24,6 +25,11 @@ const externalPortal = process.env.GALLERY_PORTAL_ORIGIN ? new URL(process.env.G
 if (externalPortal && (externalPortal.protocol !== 'https:' || externalPortal.href !== externalPortal.origin + '/')) {
   throw new Error('GALLERY_PORTAL_ORIGIN must be an HTTPS origin.');
 }
+const turnstileSiteKey = unifiedPortal ? (process.env.GALLERY_TURNSTILE_SITE_KEY ?? '').trim() : '';
+if (turnstileSiteKey && (!externalPortal || !/^[\w-]{10,128}$/.test(turnstileSiteKey))) {
+  throw new Error('Turnstile sign-up requires a valid GALLERY_TURNSTILE_SITE_KEY and an HTTPS GALLERY_PORTAL_ORIGIN.');
+}
+const signupUrl = turnstileSiteKey ? new URL('/api/signup', externalPortal).href : '';
 const wordmark = (await readFile(new URL('../site/wordmark.svg', import.meta.url), 'utf8')).trim();
 const entries = await readCatalog();
 const htmlEscape = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -52,14 +58,24 @@ const previews = {
   expense: '<div class="receipt"><span>MỖI NGƯỜI</span><strong>187.500 <small>₫</small></strong><i></i><i></i></div>'
 };
 
+const themeIcons = {
+  light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  dark: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  system: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>'
+};
+
 function page(lang, title, description, body, { path = '/', actions = '', portalRoute = '', welcome = false } = {}) {
   const text = locales[lang];
   const home = text.prefix + '/';
-  const theme = lang === 'vi' ? ['Giao diện', 'Hệ thống', 'Sáng', 'Tối'] : ['Appearance', 'System', 'Light', 'Dark'];
+  const theme = lang === 'vi' ? ['Giao diện', 'Sáng', 'Tối', 'Theo hệ thống'] : ['Appearance', 'Light', 'Dark', 'System'];
   const analytics = welcome && analyticsToken;
   const analyticsScript = analytics ? ' https://static.cloudflareinsights.com/beacon.min.js' : '';
   const analyticsConnect = analytics ? ' https://cloudflareinsights.com/cdn-cgi/rum' : '';
   const analyticsData = analytics ? ` data-web-analytics="${analyticsToken}"` : '';
+  const turnstile = portalRoute === 'login' && turnstileSiteKey;
+  const turnstileOrigin = turnstile ? ' https://challenges.cloudflare.com' : '';
+  const signupOrigin = turnstile ? ' ' + escape(externalPortal.origin) : '';
+  const turnstileFrame = turnstile ? "; frame-src https://challenges.cloudflare.com" : '';
   const switches = Object.entries(locales).map(([code, locale]) =>
     `<a href="${portalRoute ? `/${code}/${portalRoute}/` : locale.prefix + path}" lang="${code}" hreflang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
   ).join('');
@@ -72,10 +88,10 @@ function page(lang, title, description, body, { path = '/', actions = '', portal
   <meta name="description" content="${escape(description)}">
   <meta property="og:title" content="${escape(title)}">
   <meta property="og:description" content="${escape(description)}">
-  <meta name="theme-color" content="#f5faff">
+  <meta name="theme-color" content="#ffffff">
   <title>${escape(title)}</title>
   ${unifiedPortal ? `<meta name="referrer" content="${analytics ? 'strict-origin' : 'no-referrer'}">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${analyticsScript}; style-src 'self'; img-src 'self'; connect-src ${escape(endpoint.origin)}${analyticsConnect}; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${analyticsScript}${turnstileOrigin}; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${escape(endpoint.origin)}${analyticsConnect}${signupOrigin}${turnstileOrigin}${turnstileFrame}; base-uri 'none'; form-action 'none'">
   ${portalRoute || welcome ? `<script type="module" src="/portal.js"${analyticsData}></script>` : ''}` : ''}
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -83,17 +99,17 @@ function page(lang, title, description, body, { path = '/', actions = '', portal
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
+  ${welcome ? '<script type="module" src="/home.js"></script>' : ''}
 </head>
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
       <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><img class="brand-mark" src="/favicon.svg" width="30" height="30" alt="">${wordmark}</a>
       <div class="topbar-actions">
-        <select class="theme-select" data-theme-select aria-label="${theme[0]}">
-          <option value="system">${theme[1]}</option>
-          <option value="light">${theme[2]}</option>
-          <option value="dark">${theme[3]}</option>
-        </select>
+        <div class="theme-switch" role="group" aria-label="${theme[0]}">
+          ${Object.entries(themeIcons).map(([value, icon], index) =>
+            `<button type="button" data-theme-option="${value}" aria-pressed="false" aria-label="${theme[index + 1]}" title="${theme[index + 1]}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`).join('')}
+        </div>
         <nav class="languages" aria-label="${text.language}">${switches}</nav>
       ${actions}
       </div>
@@ -133,9 +149,6 @@ function localized(entry, lang) {
 
 function welcomePage(lang) {
   const text = locales[lang];
-  const [lead, highlight, intro] = lang === 'vi'
-    ? ['Thư viện riêng', 'cho công việc.', 'Lưu và tìm lại liên kết đến tài liệu, slide, báo cáo và artifact.']
-    : ['Your personal', 'resource library.', 'Save and find links to documents, slides, reports, and artifacts.'];
   const portal = privatePortal || unifiedPortal ? '' : externalPortal?.origin;
   const loginPath = portal === undefined ? null : escape(`${portal}/${lang}/login${unifiedPortal ? '/' : ''}`);
   const actions = loginPath === null
@@ -144,19 +157,7 @@ function welcomePage(lang) {
         <a class="button primary" href="${loginPath}">${text.signIn}<span aria-hidden="true">→</span></a>
         <a class="button" href="${loginPath}?register=1">${text.register}</a>
       </div>`;
-  return page(lang, `${name} · ${text.home}`, intro, `
-  <main class="shell welcome">
-    <section class="hero welcome-hero" aria-labelledby="welcome">
-      <div class="hero-copy">
-        <h1 id="welcome">${lead} <em>${highlight}</em></h1>
-        <p>${intro}</p>
-        ${actions}
-      </div>
-      <div class="welcome-visual" aria-hidden="true">
-        <img src="/library-hero.webp" width="880" height="704" alt="" fetchpriority="high">
-      </div>
-    </section>
-  </main>`, { welcome: true });
+  return page(lang, `${name} · ${text.home}`, homeIntro(lang), homeBody(lang, actions, loginPath === null ? '' : actions), { welcome: true });
 }
 
 function portalPage(lang, route) {
@@ -257,12 +258,13 @@ async function previewSource(entry, lang) {
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const asset of ['style.css', 'app.js', 'theme.js', 'library-hero.webp', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
+for (const asset of ['style.css', 'app.js', 'home.js', 'theme.js', 'library-hero.webp', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
   await copyFile(new URL(`../site/${asset}`, import.meta.url), new URL(asset, output));
 }
+await cp(new URL('../site/fonts/', import.meta.url), new URL('fonts/', output), { recursive: true });
 if (unifiedPortal) {
   const { buildPortal } = await import('../apps/amplify-preview/portal/build.mjs');
-  await buildPortal(output, endpoint.origin, publishableKey);
+  await buildPortal(output, endpoint.origin, publishableKey, { turnstileSiteKey, signupUrl });
 }
 
 for (const [lang, text] of Object.entries(locales)) {
