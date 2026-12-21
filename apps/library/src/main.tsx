@@ -2,7 +2,8 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArtifactView } from './components/ArtifactView';
 import { LibraryPage } from './components/LibraryPage';
-import '@fontsource-variable/inter';
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/600.css';
 import './index.css';
 import { useArtifacts } from './lib/use-artifacts';
 

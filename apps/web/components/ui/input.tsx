@@ -2,5 +2,5 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
-  return <input className={cn('w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm focus-visible:outline-violet-300', className)} {...props} />;
+  return <input className={cn('min-h-12 w-full rounded-2xl border border-transparent bg-field px-4 py-2 text-base font-normal hover:border-line-strong', className)} {...props} />;
 }

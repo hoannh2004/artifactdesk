@@ -8,12 +8,12 @@ const views = [
 
 export function ViewToggle({ view, onChange }: { view: ViewMode; onChange: (view: ViewMode) => void }) {
   return (
-    <div role="group" aria-label="Kiểu hiển thị" className="flex h-9 items-center gap-0.5 rounded-[10px] bg-soft p-[3px]">
+    <div role="group" aria-label="Kiểu hiển thị" className="flex h-11 items-center gap-0.5 rounded-full bg-raised p-1">
       {views.map(({ id, label, icon: Icon }) => (
         <button
           key={id} type="button" aria-label={label} title={label} aria-pressed={view === id} onClick={() => onChange(id)}
-          className="grid h-full w-8 place-items-center rounded-[7px] border border-transparent text-muted transition-colors duration-150 hover:text-ink
-            aria-pressed:border-line aria-pressed:bg-raised aria-pressed:text-ink aria-pressed:shadow-xs"
+          className="grid h-full w-9 max-sm:w-8 place-items-center rounded-full text-muted transition-colors duration-150 hover:text-ink
+            aria-pressed:bg-soft-hover aria-pressed:text-ink"
         >
           <Icon size={16} aria-hidden />
         </button>

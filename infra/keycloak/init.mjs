@@ -42,6 +42,7 @@ async function admin(path, method = 'GET', data, allowed = []) {
 }
 
 const displayName = 'ArtifactDesk';
+const loginTheme = 'artifactdesk';
 const path = '/' + config.realm;
 const existing = await admin(path, 'GET', undefined, [404]);
 if (existing.status === 404) {
@@ -49,6 +50,7 @@ if (existing.status === 404) {
     realm: config.realm,
     enabled: true,
     displayName,
+    loginTheme,
     registrationAllowed: false,
     resetPasswordAllowed: false,
     loginWithEmailAllowed: false,
@@ -112,7 +114,7 @@ for (const { username, password, role } of users) {
 }
 
 const realm = await (await admin(path)).json();
-if (!realm.registrationAllowed || realm.displayName !== displayName) {
-  await admin(path, 'PUT', { registrationAllowed: true, displayName });
+if (!realm.registrationAllowed || realm.displayName !== displayName || realm.loginTheme !== loginTheme) {
+  await admin(path, 'PUT', { registrationAllowed: true, displayName, loginTheme });
 }
 console.log('Keycloak realm, registration and initial roles are ready.');

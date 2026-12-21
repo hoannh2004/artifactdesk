@@ -18,7 +18,7 @@ const noFilters: Filters = { type: 'all', owner: 'anyone', sort: 'manual' };
 
 function EmptyState({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
   return (
-    <div role="status" className="grid justify-items-center gap-3 py-20 text-center text-muted">
+    <div role="status" className="grid justify-items-center gap-3 rounded-[32px] bg-raised py-20 text-center text-muted">
       <Icon size={28} strokeWidth={1.5} aria-hidden /><p>{text}</p>
     </div>
   );
@@ -86,19 +86,21 @@ export function LibraryPage({ artifacts, onCreate, onSwap }: {
 
   return (
     <MenuProvider>
-      <main className="mx-auto max-w-[1008px] px-6 pt-10 pb-20 max-sm:px-4 max-sm:pt-6">
-        <header className="flex items-center justify-between gap-x-6 gap-y-4 max-sm:flex-col max-sm:items-stretch">
-          <h1 className="font-serif text-[28px] leading-9 font-normal">Thư viện của bạn</h1>
-          <SearchBox value={search} onChange={setSearch} />
+      <main className="mx-auto max-w-[1200px] px-6 pt-6 pb-20 max-sm:px-3.5 max-sm:pt-3.5">
+        <header className="rounded-[32px] bg-linear-135 from-[#ff8e61] to-[#ff5c77] p-10 text-[#1e1e1e] max-sm:rounded-[28px] max-sm:p-5">
+          <div className="flex items-center justify-between gap-x-6 gap-y-4 max-md:flex-col max-md:items-stretch">
+            <h1 className="text-[40px] leading-tight font-semibold max-sm:text-[30px]">Thư viện của bạn</h1>
+            <SearchBox value={search} onChange={setSearch} />
+          </div>
+          <CreateTileRow onCreate={create} />
         </header>
-        <div className="mt-6 flex items-center justify-between gap-x-6 gap-y-3 max-lg:flex-col max-lg:items-start">
+        <div className="mt-8 flex items-center justify-between gap-x-6 gap-y-3 max-lg:flex-col max-lg:items-start">
           <TabNav active={tab} onChange={changeTab} />
           <FilterBar filters={filters} onChange={changeFilters} view={view} onViewChange={setView}>
             <CreateNewButton onCreate={create} onUnavailable={() => toast.show('Tính năng này chưa có trong bản mẫu')} />
           </FilterBar>
         </div>
-        <CreateTileRow onCreate={create} />
-        <section id="library-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-busy={loading} className="mt-12">
+        <section id="library-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-busy={loading} className="mt-6">
           {loading ? <GridSkeleton view={view} />
             : tab === 'scheduled' ? <EmptyState icon={Clock} text="Chưa có tác vụ nào được lên lịch" />
               : visible.length === 0 ? <EmptyState icon={SearchX} text="Không tìm thấy kết quả" />

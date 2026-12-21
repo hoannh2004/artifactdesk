@@ -11,23 +11,23 @@ export function ArtifactPreview({ artifact, size }: { artifact: Artifact; size: 
 
   if (content.kind === 'slide') {
     return (
-      <div style={{ fontSize: size }} className="flex min-h-full flex-col justify-start rounded-t-[8px] bg-[#1e2a44] px-[4em] pt-[7em] pb-[4em] text-white">
-        <p className="text-[3em] leading-[1.25] font-bold">{content.title}</p>
+      <div style={{ fontSize: size }} className="flex min-h-full flex-col justify-start rounded-t-[12px] bg-[#0c1a33] px-[4em] pt-[7em] pb-[4em] text-white">
+        <p className="wrap-break-word text-[3em] leading-[1.25] font-bold">{content.title}</p>
         <p className="mt-[1.2em] text-[1.6em] leading-[1.4] text-white/65">{content.subtitle}</p>
       </div>
     );
   }
   return (
-    <div style={{ fontSize: size }} className="min-h-full rounded-t-[8px] bg-paper px-[4em] pt-[4em] pb-[4em] text-paper-ink">
+    <div style={{ fontSize: size }} className="min-h-full rounded-t-[12px] bg-paper px-[4em] pt-[4em] pb-[4em] text-paper-ink">
       {content.kind === 'icon' && (
         <div data-type={type} className="grid h-[19em] place-items-center text-tile-ink">
           <Icon strokeWidth={1.75} className="size-[4.8em]" aria-hidden />
         </div>
       )}
-      {content.kind === 'untitled' && <p className="font-serif text-[3.2em] leading-[1.25]">Untitled</p>}
+      {content.kind === 'untitled' && <p className="font-semibold tracking-tight text-[3.2em] leading-[1.25]">Untitled</p>}
       {content.kind === 'document' && (
         <>
-          <p className="font-serif text-[3.2em] leading-[1.25]">{content.title}</p>
+          <p className="font-semibold tracking-tight text-[3.2em] leading-[1.25]">{content.title}</p>
           {content.badge && (
             <p className="mt-[1.4em]"><span className="inline-block rounded-[0.6em] bg-ink/8 px-[0.9em] text-[1em] leading-[1.9] text-paper-muted">{content.badge}</span></p>
           )}

@@ -14,5 +14,9 @@ export default async function LocaleLayout({ children, params }: {
 }) {
   const { locale } = await params;
   if (locale !== 'vi' && locale !== 'en') notFound();
-  return <html lang={locale}><body>{children}</body></html>;
+  // theme.js của trang tĩnh đặt data-theme trước khi trang vẽ, nên React bỏ qua khác biệt ở thẻ html.
+  return <html lang={locale} suppressHydrationWarning>
+    <head><script src="/theme.js" /></head>
+    <body>{children}</body>
+  </html>;
 }

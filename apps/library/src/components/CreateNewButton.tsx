@@ -13,7 +13,7 @@ export function CreateNewButton({ onCreate, onUnavailable }: {
   return (
     <Dropdown
       id={CREATE_MENU} label="Tạo mới" align="right" width={260}
-      triggerClassName="flex h-9 items-center gap-1.5 rounded-[10px] bg-solid px-3.5 text-sm font-medium text-on-solid transition-opacity duration-150 hover:opacity-85 max-sm:w-9 max-sm:justify-center max-sm:px-0"
+      triggerClassName="flex h-11 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-semibold text-on-primary transition-colors duration-150 hover:bg-primary-hover max-sm:w-11 max-sm:justify-center max-sm:px-0"
       items={[
         ...types.slice(0, 4),
         { id: 'more', label: 'Loại khác', icon: Ellipsis, children: types.slice(4) },

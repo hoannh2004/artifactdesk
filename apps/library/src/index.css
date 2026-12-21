@@ -4,58 +4,66 @@
 
 :root {
   color-scheme: light;
-  --page: #ffffff;
-  --ink: #1f1f1e;
-  --muted: #6b6b68;
-  --disabled: #a3a39f;
-  --soft: #f3f3f2;
-  --soft-hover: #ededeb;
-  --line: #e8e8e5;
+  --page: #f6f6f6;
+  --ink: #1e1e1e;
+  --muted: #5c5c5c;
+  --disabled: #a0a0a0;
+  --soft: #f3f3f3;
+  --soft-hover: #e9e9e9;
+  --line: #1e1e1e1f;
   --menu: #ffffff;
-  --menu-line: #ededea;
+  --menu-line: #1e1e1e14;
   --raised: #ffffff;
-  --solid: #1f1f1e;
+  --solid: #1e1e1e;
   --on-solid: #ffffff;
+  --primary: #dc1f45;
+  --primary-hover: #bd1438;
+  --on-primary: #ffffff;
+  --accent: #c9173c;
   --paper: #ffffff;
-  --paper-ink: #2b2b29;
-  --paper-muted: #6b6b68;
+  --paper-ink: #1e1e1e;
+  --paper-muted: #5c5c5c;
 }
 
 .dark {
   color-scheme: dark;
-  --page: #1a1a19;
-  --ink: #ececea;
-  --muted: #a5a5a0;
-  --disabled: #6f6f6b;
-  --soft: #272726;
-  --soft-hover: #30302e;
-  --line: #353533;
-  --menu: #262625;
-  --menu-line: #3a3a37;
-  --raised: #3a3a38;
-  --solid: #ececea;
-  --on-solid: #1a1a19;
-  --paper: #353533;
-  --paper-ink: #e6e6e3;
-  --paper-muted: #b0b0ab;
+  --page: #121212;
+  --ink: #f6f6f6;
+  --muted: #b4b4b4;
+  --disabled: #757575;
+  --soft: #292929;
+  --soft-hover: #343434;
+  --line: #ffffff1f;
+  --menu: #272727;
+  --menu-line: #ffffff1f;
+  --raised: #1e1e1e;
+  --solid: #f6f6f6;
+  --on-solid: #1e1e1e;
+  --primary: #ff7488;
+  --primary-hover: #ff92a1;
+  --on-primary: #1e1e1e;
+  --accent: #ff94a3;
+  --paper: #2f2f2f;
+  --paper-ink: #ececec;
+  --paper-muted: #b4b4b4;
 }
 
-/* Màu của từng loại tài nguyên: --tile là nền, --tile-ink là icon. */
-[data-type="document"] { --tile: #cfe2fb; --tile-ink: #2563b8; }
-[data-type="slides"] { --tile: #f8d8c8; --tile-ink: #9a3f14; }
-[data-type="sheet"] { --tile: #c9ebc9; --tile-ink: #1b7a2e; }
-[data-type="design"] { --tile: #dcd6f7; --tile-ink: #5b3fc4; }
-[data-type="data"] { --tile: #f8cfcf; --tile-ink: #b42323; }
-[data-type="board"] { --tile: #f9d0e0; --tile-ink: #a0275c; }
-[data-type="custom"] { --tile: #dadad8; --tile-ink: #444444; }
+/* Màu của từng loại: --shape đậm, --tile nhạt, --tile-ink cho icon và chữ trên nền nhạt. */
+[data-type="document"] { --shape: #4c9bff; --tile: #e2eeff; --tile-ink: #0b57b8; }
+[data-type="slides"] { --shape: #ff8061; --tile: #ffe7df; --tile-ink: #a83a16; }
+[data-type="sheet"] { --shape: #2fe08c; --tile: #d8f9e7; --tile-ink: #0a6b3d; }
+[data-type="design"] { --shape: #9d8bff; --tile: #ebe7ff; --tile-ink: #5638c9; }
+[data-type="data"] { --shape: #ff6b84; --tile: #ffe3e7; --tile-ink: #b3183a; }
+[data-type="board"] { --shape: #ffc93d; --tile: #fff3cf; --tile-ink: #7a5600; }
+[data-type="custom"] { --shape: #aab4c2; --tile: #e6e9ee; --tile-ink: #3c434d; }
 
-.dark [data-type="document"] { --tile: #1d324d; --tile-ink: #8fbcf5; }
-.dark [data-type="slides"] { --tile: #47291b; --tile-ink: #f0a582; }
-.dark [data-type="sheet"] { --tile: #1e3d24; --tile-ink: #86d194; }
-.dark [data-type="design"] { --tile: #322a55; --tile-ink: #b9a9f7; }
-.dark [data-type="data"] { --tile: #4a2323; --tile-ink: #f39d9d; }
-.dark [data-type="board"] { --tile: #482334; --tile-ink: #f09cc0; }
-.dark [data-type="custom"] { --tile: #393937; --tile-ink: #c9c9c5; }
+.dark [data-type="document"] { --tile: #1c2c45; --tile-ink: #a9ceff; }
+.dark [data-type="slides"] { --tile: #432a22; --tile-ink: #ffbba7; }
+.dark [data-type="sheet"] { --tile: #173826; --tile-ink: #8cf0bf; }
+.dark [data-type="design"] { --tile: #2f2951; --tile-ink: #c9beff; }
+.dark [data-type="data"] { --tile: #43222a; --tile-ink: #ffb3c0; }
+.dark [data-type="board"] { --tile: #3d3319; --tile-ink: #ffdf8a; }
+.dark [data-type="custom"] { --tile: #2d333c; --tile-ink: #d2dae5; }
 
 @theme inline {
   --color-page: var(--page);
@@ -70,13 +78,17 @@
   --color-raised: var(--raised);
   --color-solid: var(--solid);
   --color-on-solid: var(--on-solid);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-shape: var(--shape);
   --color-paper: var(--paper);
   --color-paper-ink: var(--paper-ink);
   --color-paper-muted: var(--paper-muted);
   --color-tile: var(--tile);
   --color-tile-ink: var(--tile-ink);
-  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-serif: Georgia, "Tiempos Text", "Noto Serif", serif;
+  --font-sans: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
   --shadow-menu: 0 8px 30px rgba(0, 0, 0, 0.12);
   --animate-menu: menu-in 120ms ease-out;
 }
@@ -87,9 +99,10 @@
 
 @layer base {
   body { background: var(--page); color: var(--ink); font-size: 14px; line-height: 20px; }
+  h1, h2 { letter-spacing: -.03em; }
   button, summary { cursor: pointer; }
   button:disabled, [aria-disabled="true"] { cursor: default; }
-  :focus-visible { outline: 2px solid #5b8def; outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   input[type="search"]::-webkit-search-cancel-button { display: none; }
 }
 

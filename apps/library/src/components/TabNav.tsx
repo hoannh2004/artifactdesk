@@ -6,7 +6,7 @@ export function TabNav({ active, onChange }: { active: TabId; onChange: (tab: Ta
   const list = useRef<HTMLDivElement>(null);
   const [line, setLine] = useState({ left: 0, width: 0 });
 
-  // Một gạch chân dùng chung trượt tới tab đang chọn. Đo lại khi font tải xong làm chữ đổi bề rộng.
+  // Một nền dùng chung trượt tới tab đang chọn. Đo lại khi font tải xong làm chữ đổi bề rộng.
   useLayoutEffect(() => {
     const measure = () => {
       const tab = list.current?.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -30,19 +30,19 @@ export function TabNav({ active, onChange }: { active: TabId; onChange: (tab: Ta
 
   return (
     <div className="max-w-full overflow-x-auto p-1 -m-1 [scrollbar-width:none]">
-      <div ref={list} role="tablist" aria-label="Thư viện" className="relative flex w-max gap-6" onKeyDown={navigate}>
+      <div ref={list} role="tablist" aria-label="Thư viện" className="relative isolate flex w-max gap-1 rounded-full bg-raised p-1" onKeyDown={navigate}>
         {tabs.map(({ id, label }) => (
           <button
             key={id} id={`tab-${id}`} type="button" role="tab" aria-selected={active === id} aria-controls="library-panel"
             tabIndex={active === id ? 0 : -1} onClick={() => onChange(id)}
-            className="h-9 rounded-sm text-sm text-muted transition-colors duration-150 hover:text-ink aria-selected:font-medium aria-selected:text-ink"
+            className="h-10 rounded-full px-4 text-sm font-semibold text-muted transition-colors duration-150 hover:text-ink aria-selected:text-on-solid"
           >
             {label}
           </button>
         ))}
         <span
           aria-hidden style={{ width: line.width, transform: `translateX(${line.left}px)` }}
-          className="absolute bottom-0 left-0 h-[1.5px] bg-ink transition-[transform,width] duration-200 ease-out"
+          className="absolute top-1 bottom-1 left-0 -z-10 rounded-full bg-solid transition-[transform,width] duration-200 ease-out"
         />
       </div>
     </div>

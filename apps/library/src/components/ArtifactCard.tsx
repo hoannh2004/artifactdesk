@@ -17,8 +17,8 @@ function OpenLink({ artifact, className }: { artifact: Artifact; className: stri
   return (
     <a
       href={artifactPath(artifact.id)} title={artifact.title}
-      className={`${className} block truncate text-[15px] leading-5 outline-none after:absolute after:inset-0
-        focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-[#5b8def]`}
+      className={`${className} block truncate text-base leading-6 font-semibold outline-none after:absolute after:inset-0
+        focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-accent`}
     >
       {artifact.title}
     </a>
@@ -30,11 +30,11 @@ export function ArtifactCard({ artifact, view, ...actions }: CardActions & { art
 
   if (view === 'list') {
     return (
-      <article className="group relative flex h-14 items-center gap-3 border-b border-line">
-        <div aria-hidden className="size-10 shrink-0 overflow-hidden rounded-[10px] bg-soft px-1 pt-1.5 transition-colors duration-150 group-hover:bg-soft-hover">
+      <article className="group relative flex h-16 items-center gap-3 rounded-[20px] bg-raised px-3 transition-colors duration-150 hover:bg-soft-hover">
+        <div aria-hidden data-type={artifact.type} className="size-11 shrink-0 overflow-hidden rounded-[13px] bg-shape px-1.5 pt-2">
           <div className="h-full overflow-hidden rounded-t-[3px] [&>div]:rounded-t-[3px]"><ArtifactPreview artifact={artifact} size={1} /></div>
         </div>
-        <h3 className="min-w-0 grow"><OpenLink artifact={artifact} className="after:rounded-lg" /></h3>
+        <h3 className="min-w-0 grow"><OpenLink artifact={artifact} className="after:rounded-[20px]" /></h3>
         <p className="w-32 shrink-0 text-muted max-md:hidden">{typeInfo(artifact.type).label}</p>
         <p className="w-32 shrink-0 text-muted max-sm:hidden">{opened}</p>
         <span className="grid w-4 shrink-0 place-items-center"><VisibilityIcon visibility={artifact.visibility} /></span>
@@ -44,17 +44,18 @@ export function ArtifactCard({ artifact, view, ...actions }: CardActions & { art
   }
 
   return (
-    <article className="group relative">
+    <article className="group relative h-full rounded-[28px] bg-raised p-2.5 transition duration-200 hover:-translate-y-1 hover:shadow-menu has-[[aria-expanded=true]]:translate-y-0">
       {/* Tờ giấy cao hơn phần còn lại của khung; overflow-hidden cắt nó ở đáy để trông như đang ló lên. */}
-      <div aria-hidden className="h-[170px] overflow-hidden rounded-[20px] bg-soft pt-[35px] transition-colors duration-150 group-hover:bg-soft-hover">
-        <div className="mx-auto h-full w-4/5 rounded-t-[8px] shadow-[0_1px_6px_rgba(0,0,0,0.06)]"><ArtifactPreview artifact={artifact} size={5} /></div>
+      <div aria-hidden data-type={artifact.type} className="h-[184px] overflow-hidden rounded-[20px] bg-shape pt-[32px]">
+        <div className="mx-auto h-full w-4/5 rounded-t-[12px] shadow-[0_8px_24px_#1e1e1e26] transition-transform duration-200 group-hover:-translate-y-1.5"><ArtifactPreview artifact={artifact} size={5} /></div>
       </div>
-      <h3 className="mt-3"><OpenLink artifact={artifact} className="after:rounded-[20px]" /></h3>
-      <div className="mt-0.5 flex items-center justify-between gap-2 text-muted">
+      {/* Card nhích lên khi hover, nên vùng liên kết dài thêm xuống dưới để con trỏ ở mép không bị tuột ra. */}
+      <h3 className="mt-3.5 px-2"><OpenLink artifact={artifact} className="after:rounded-[28px] group-hover:after:-bottom-2" /></h3>
+      <div className="mt-0.5 flex items-center justify-between gap-2 px-2 pb-2 text-muted">
         <p>{opened}</p>
         <VisibilityIcon visibility={artifact.visibility} />
       </div>
-      <div className="absolute top-3 left-3"><ContextMenu artifact={artifact} view={view} {...actions} /></div>
+      <div className="absolute top-5 left-5"><ContextMenu artifact={artifact} view={view} {...actions} /></div>
     </article>
   );
 }

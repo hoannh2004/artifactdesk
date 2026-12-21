@@ -1,6 +1,6 @@
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { artifactFile, readCatalog } from './catalog.mjs';
-import { homeBody, homeIntro } from './home.mjs';
+import { homeBody, homeIntro, homeNav, shapeTiles } from './home.mjs';
 import { locales } from './locales.mjs';
 
 const output = new URL('../dist/', import.meta.url);
@@ -64,7 +64,9 @@ const themeIcons = {
   system: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>'
 };
 
-function page(lang, title, description, body, { path = '/', actions = '', portalRoute = '', welcome = false } = {}) {
+const fonts = ['latin-400', 'latin-600', 'vietnamese-400', 'vietnamese-600'];
+
+function page(lang, title, description, body, { path = '/', nav = '', actions = '', portalRoute = '', welcome = false } = {}) {
   const text = locales[lang];
   const home = text.prefix + '/';
   const theme = lang === 'vi' ? ['Giao diện', 'Sáng', 'Tối', 'Theo hệ thống'] : ['Appearance', 'Light', 'Dark', 'System'];
@@ -88,7 +90,7 @@ function page(lang, title, description, body, { path = '/', actions = '', portal
   <meta name="description" content="${escape(description)}">
   <meta property="og:title" content="${escape(title)}">
   <meta property="og:description" content="${escape(description)}">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f6f6f6">
   <title>${escape(title)}</title>
   ${unifiedPortal ? `<meta name="referrer" content="${analytics ? 'strict-origin' : 'no-referrer'}">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${analyticsScript}${turnstileOrigin}; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${escape(endpoint.origin)}${analyticsConnect}${signupOrigin}${turnstileOrigin}${turnstileFrame}; base-uri 'none'; form-action 'none'">
@@ -96,15 +98,17 @@ function page(lang, title, description, body, { path = '/', actions = '', portal
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  ${fonts.map((font) => `<link rel="preload" href="/fonts/be-vietnam-pro-${font}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n  ')}
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
-  ${welcome ? '<script type="module" src="/home.js"></script>' : ''}
+  ${welcome ? '<script type="module" src="/home.js" blocking="render"></script>' : ''}
 </head>
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
       <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><img class="brand-mark" src="/favicon.svg" width="30" height="30" alt="">${wordmark}</a>
+      ${nav}
       <div class="topbar-actions">
         <div class="theme-switch" role="group" aria-label="${theme[0]}">
           ${Object.entries(themeIcons).map(([value, icon], index) =>
@@ -117,7 +121,7 @@ function page(lang, title, description, body, { path = '/', actions = '', portal
   </header>
   ${body}
   <footer class="shell footer">
-    <a class="footer-brand" href="${home}">${escape(name)}</a>
+    <p><a class="footer-brand" href="${home}">${escape(name)}</a> <small>${text.copyright}</small></p>
     ${repository ? `<a href="${escape(repository)}" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>` : ''}
   </footer>
   <span class="toast" role="status" data-toast data-copied="${text.copied}" data-copy-status="${text.copyStatus}" data-manual-copy="${text.manualCopy}" hidden></span>
@@ -157,18 +161,21 @@ function welcomePage(lang) {
         <a class="button primary" href="${loginPath}">${text.signIn}<span aria-hidden="true">→</span></a>
         <a class="button" href="${loginPath}?register=1">${text.register}</a>
       </div>`;
-  return page(lang, `${name} · ${text.home}`, homeIntro(lang), homeBody(lang, actions, loginPath === null ? '' : actions), { welcome: true });
+  return page(lang, `${name} · ${text.home}`, homeIntro(lang), homeBody(lang, actions, loginPath === null ? '' : actions, loginPath), {
+    welcome: true,
+    nav: homeNav(lang),
+    actions: loginPath === null ? '' : `<a class="button primary" href="${loginPath}">${text.signIn}</a>`
+  });
 }
 
 function portalPage(lang, route) {
   const copy = portalText[lang];
   const title = route === 'login' ? copy.signIn : copy.library;
-  return page(lang, `${title} · ${name}`, copy.description, `
-  <main class="shell portal portal--${route}">
-    ${route === 'login' ? `<div class="portal-visual" aria-hidden="true"><img src="/library-hero.webp" width="880" height="704" alt=""></div>` : ''}
-    <section class="portal-panel" data-portal="${route}">
-      <p class="portal-status" role="status">${copy.checking}</p>
-    </section>
+  const loading = `<p class="portal-status" role="status">${copy.checking}</p>`;
+  return page(lang, `${title} · ${name}`, copy.description, route === 'login' ? `
+  <main class="shell auth" data-portal="login">${loading}</main>` : `
+  <main class="shell portal portal--library">
+    <section class="portal-panel" data-portal="library">${loading}</section>
   </main>`, { portalRoute: route });
 }
 
@@ -181,7 +188,7 @@ function homePage(lang) {
   return page(lang, `${name} · ${text.title}`, text.description, `
   <main class="shell">
     <section class="hero" aria-labelledby="intro">
-      <div class="hero-art" aria-hidden="true"><i></i><i></i><i></i><i></i><div>›_</div></div>
+      <div class="hero-art" aria-hidden="true">${shapeTiles()}</div>
       <div class="hero-copy">
         <h1 id="intro">${lang === 'en' ? 'Artifact <em>Gallery</em>' : 'Thư viện <em>Artifact</em>'}</h1>
         <p>${text.intro}</p>
@@ -258,10 +265,10 @@ async function previewSource(entry, lang) {
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const asset of ['style.css', 'app.js', 'home.js', 'theme.js', 'library-hero.webp', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
+for (const asset of ['style.css', 'app.js', 'home.js', 'theme.js', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
   await copyFile(new URL(`../site/${asset}`, import.meta.url), new URL(asset, output));
 }
-await cp(new URL('../site/fonts/', import.meta.url), new URL('fonts/', output), { recursive: true });
+for (const folder of ['fonts/', 'flags/']) await cp(new URL('../site/' + folder, import.meta.url), new URL(folder, output), { recursive: true });
 if (unifiedPortal) {
   const { buildPortal } = await import('../apps/amplify-preview/portal/build.mjs');
   await buildPortal(output, endpoint.origin, publishableKey, { turnstileSiteKey, signupUrl });

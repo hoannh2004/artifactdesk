@@ -1,7 +1,7 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import Resources from '../app/resources';
+import Resources, { TypeIcon } from '../app/resources';
 import { text } from '../app/text';
 
 const locale = document.documentElement.lang;
@@ -10,17 +10,78 @@ const login = `/${locale}/login/`;
 const library = `/${locale}/library/`;
 const query = new URLSearchParams(window.location.search);
 const callbackURL = new URL(login + '?verified=1', window.location.origin).href;
+const turnstileSiteKey = process.env.GALLERY_TURNSTILE_SITE_KEY;
+const signupUrl = process.env.GALLERY_SIGNUP_URL;
 const backend = createClient(process.env.AMPLIFY_BACKEND_URL, process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY, {
   auth: { authMode: 'token' }
 });
 
-function Login() {
-  const register = query.get('register') === '1';
+function Aside({ register }) {
+  if (register) return <aside className="auth-aside auth-aside--steps" aria-labelledby="steps-title">
+    <h2 id="steps-title">{copy.stepsTitle}</h2>
+    <ol className="auth-steps">{copy.steps.map(([type, title, description], index) => (
+      <li key={type} data-type={type}>
+        <span className="step-mark" aria-hidden="true"><TypeIcon type={type} />{index + 1}</span>
+        <div><strong>{title}</strong><p>{description}</p></div>
+      </li>
+    ))}</ol>
+  </aside>;
+  return <aside className="auth-aside" aria-hidden="true">
+    <h2>{copy.asideTitle}</h2>
+    <div className="auth-search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" /></svg><span>{copy.asideQuery}</span></div>
+    <ul className="auth-results">{copy.asideResults.map(([type, title, source]) => (
+      <li key={type}><TypeIcon type={type} /><div><strong>{title}</strong><small>{source}</small></div></li>
+    ))}</ul>
+  </aside>;
+}
+
+function Login({ register, connectionError }) {
+  const protectedSignup = register && Boolean(turnstileSiteKey && signupUrl);
   const [notice, setNotice] = useState(query.get('verified') === '1' && !query.has('error') ? copy.verified : '');
   const [error, setError] = useState(query.has('error') ? copy.verificationError : '');
+  const [sentTo, setSentTo] = useState('');
+  const [longEnough, setLongEnough] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   const [pending, setPending] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [token, setToken] = useState('');
+  const [widgetFailed, setWidgetFailed] = useState(false);
+  const widgetContainer = useRef(null);
+  const widgetId = useRef(null);
+
+  useEffect(() => {
+    if (!protectedSignup) return;
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.onload = () => {
+      try {
+        widgetId.current = window.turnstile.render(widgetContainer.current, {
+          sitekey: turnstileSiteKey,
+          action: 'signup',
+          language: locale,
+          callback: (value) => {
+            setToken(value);
+            setWidgetFailed(false);
+          },
+          'expired-callback': () => setToken(''),
+          'error-callback': () => {
+            setToken('');
+            setWidgetFailed(true);
+          }
+        });
+      } catch {
+        setWidgetFailed(true);
+      }
+    };
+    script.onerror = () => setWidgetFailed(true);
+    document.head.append(script);
+    return () => {
+      script.remove();
+      if (widgetId.current !== null) window.turnstile?.remove(widgetId.current);
+    };
+  }, [protectedSignup]);
 
   async function submit(event) {
     event.preventDefault();
@@ -35,13 +96,25 @@ function Login() {
 
     try {
       if (register) {
-        const { error } = await backend.auth.signUp.email({
-          email, password, name: values.get('name').trim(), callbackURL
-        });
-        if (error) throw error;
+        const name = values.get('name').trim();
+        if (protectedSignup) {
+          const result = await fetch(signupUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, name, locale, token })
+          });
+          if (result.status === 403) {
+            setError(copy.turnstileError);
+            return;
+          }
+          if (!result.ok) throw new Error(copy.signUpError);
+        } else {
+          const { error } = await backend.auth.signUp.email({ email, password, name, callbackURL });
+          if (error) throw error;
+        }
         form.reset();
-        setNotice(copy.checkEmail);
-        setUnverifiedEmail(email);
+        setLongEnough(false);
+        setSentTo(email);
       } else {
         const { data, error } = await backend.auth.signIn.email({ email, password });
         if (error) throw error;
@@ -60,16 +133,20 @@ function Login() {
         setError(register ? copy.signUpError : copy.signInError);
       }
     } finally {
+      if (protectedSignup && widgetId.current !== null) {
+        setToken('');
+        window.turnstile.reset(widgetId.current);
+      }
       setPending(false);
     }
   }
 
-  async function resend() {
+  async function resend(email) {
     setPending(true);
     setNotice('');
     setError('');
     try {
-      const { error } = await backend.auth.resendVerificationEmail({ email: unverifiedEmail, callbackURL });
+      const { error } = await backend.auth.resendVerificationEmail({ email, callbackURL });
       if (error) throw error;
       setNotice(copy.checkEmail);
     } catch (cause) {
@@ -79,33 +156,58 @@ function Login() {
     }
   }
 
-  return <>
-    <nav className="auth-tabs" aria-label={copy.access}>
-      <a href={login} aria-current={register ? undefined : 'page'}>{copy.signIn}</a>
-      <a href={login + '?register=1'} aria-current={register ? 'page' : undefined}>{copy.signUp}</a>
-    </nav>
-    <h1>{register ? copy.signUp : copy.signIn}</h1>
-    {register && <p className="auth-intro">{copy.registerIntro}</p>}
-    <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending}>
-      {register && <label>{copy.fullName}<input name="name" autoComplete="name" required maxLength={100} /></label>}
-      <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
-      <div className="password-field">
-        <label htmlFor="password">{copy.password}</label>
-        <div className="password-input">
-          <input id="password" name="password" type={showPassword ? 'text' : 'password'}
-            autoComplete={register ? 'new-password' : 'current-password'} required
-            minLength={register ? 8 : undefined} maxLength={128} />
-          <button type="button" aria-controls="password" aria-label={showPassword ? copy.hidePasswordLabel : copy.showPasswordLabel}
-            onClick={() => setShowPassword((visible) => !visible)}>
-            {showPassword ? copy.hidePassword : copy.showPassword}
-          </button>
-        </div>
-      </div>
-      <button className="button primary" disabled={pending}>{register ? copy.signUp : copy.signIn}<span aria-hidden="true">→</span></button>
-    </form>
+  const alerts = <>
+    {widgetFailed && !sentTo && <p className="portal-status portal-error" role="alert">{copy.turnstileError}</p>}
     {notice && <p className="portal-status portal-notice" role="status">{notice}</p>}
-    {error && <p className="portal-status portal-error" role="alert">{error}</p>}
-    {unverifiedEmail && <button type="button" className="button auth-resend" disabled={pending} onClick={resend}>{copy.resend}</button>}
+    {(error || connectionError) && <p className="portal-status portal-error" role="alert">{error || connectionError}</p>}
+  </>;
+
+  // Form chỉ ẩn đi sau khi gửi để ô xác minh Turnstile vẫn còn nếu người dùng quay lại đổi email.
+  return <>
+    <section className="auth-card">
+      {sentTo && <div className="auth-body auth-sent">
+        <span className="auth-envelope" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m4 7.5 8 6 8-6" /></svg></span>
+        <h1>{copy.inboxTitle}</h1>
+        <p role="status">{copy.inboxText} <strong>{sentTo}</strong>.</p>
+        {alerts}
+        <div className="welcome-actions">
+          <a className="button primary" href={login}>{copy.signIn}</a>
+          <button type="button" className="button" disabled={pending} onClick={() => resend(sentTo)}>{copy.resend}</button>
+        </div>
+        <button type="button" className="auth-plain auth-link" onClick={() => { setSentTo(''); setNotice(''); setError(''); }}>{copy.otherEmail}</button>
+      </div>}
+      <div className="auth-body" hidden={Boolean(sentTo)}>
+        <h1>{register ? copy.signUp : copy.signIn}</h1>
+        <p className="auth-switch">{register ? copy.haveAccount : copy.noAccount}{' '}
+          <a href={register ? login : login + '?register=1'}>{register ? copy.signIn : copy.signUp}</a></p>
+        <form className="auth-form" method="post" onSubmit={submit}>
+          {register && <label className="field">{copy.fullName}<input name="name" autoComplete="name" required maxLength={100} /></label>}
+          <label className="field">Email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
+          <div className="field">
+            <label htmlFor="password">{copy.password}</label>
+            <div className="password-input">
+              <input id="password" name="password" type={showPassword ? 'text' : 'password'}
+                autoComplete={register ? 'new-password' : 'current-password'} required
+                minLength={register ? 8 : undefined} maxLength={128} aria-describedby={register ? 'password-rule' : undefined}
+                onChange={(event) => setLongEnough(event.target.value.length >= 8)}
+                onKeyUp={(event) => setCapsLock(event.getModifierState('CapsLock'))} onBlur={() => setCapsLock(false)} />
+              <button type="button" aria-controls="password" aria-label={showPassword ? copy.hidePasswordLabel : copy.showPasswordLabel}
+                data-shown={showPassword || undefined} onClick={() => setShowPassword((visible) => !visible)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /><path className="slash" d="m4 4 16 16" /></svg>
+              </button>
+            </div>
+            {register && <p className="field-rule" id="password-rule" data-met={longEnough || undefined}>{copy.passwordRule}</p>}
+            {capsLock && <p className="field-caps" role="status">{copy.capsLock}</p>}
+          </div>
+          {protectedSignup && <div ref={widgetContainer}></div>}
+          {!sentTo && alerts}
+          <button className="button primary auth-submit" aria-busy={pending} disabled={pending || (protectedSignup && !token)}>
+            {pending ? (register ? copy.signingUp : copy.signingIn) : register ? copy.signUp : copy.signIn}</button>
+        </form>
+        {unverifiedEmail && <button type="button" className="button auth-submit" disabled={pending} onClick={() => resend(unverifiedEmail)}>{copy.resend}</button>}
+      </div>
+    </section>
+    <Aside register={register} />
   </>;
 }
 
@@ -129,9 +231,12 @@ function Portal({ route }) {
     return () => { active = false; };
   }, [route]);
 
+  // Form hiện ngay, không chờ kiểm tra phiên. Ai đã đăng nhập sẽ được chuyển sang thư viện.
+  if (route === 'login') {
+    return <Login register={query.get('register') === '1'} connectionError={error ? copy.connectionError : ''} />;
+  }
   if (error) return <p className="portal-status portal-error" role="alert">{copy.connectionError}</p>;
   if (!ready) return <p className="portal-status" role="status">{copy.checking}</p>;
-  if (route === 'login') return <Login />;
 
   return <Resources backend={backend} copy={copy} titleAs="h1" onSignOut={() => window.location.replace(login)} />;
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
@@ -10,8 +11,8 @@ const host = process.env.HOST ?? '127.0.0.1';
 const sessionCheck = process.env.GALLERY_API_ORIGIN
   ? new URL('/api/v1/gallery-session', process.env.GALLERY_API_ORIGIN)
   : null;
-const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/app.js', '/home.js', '/theme.js', '/library-hero.webp',
-  '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png',
+const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/app.js', '/home.js', '/theme.js',
+  '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/flags/vi.svg', '/flags/en.svg',
   ...['latin-400', 'latin-600', 'vietnamese-400', 'vietnamese-600'].map((font) => `/fonts/be-vietnam-pro-${font}.woff2`)]);
 if (process.env.GALLERY_PORTAL !== '1' && process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY) {
   publicFiles.add('/portal.js');
@@ -66,6 +67,16 @@ createServer(async (req, res) => {
     }
     const body = await readFile(new URL('../dist' + file, import.meta.url));
     const headers = /^\/(?:en\/)?previews\//.test(path) ? previewHeaders : {};
+    if (!protectedFile) {
+      // Font không đổi nên giữ lâu dài. Tệp khác được hỏi lại, chưa đổi thì trả 304 và không phải tải lại.
+      const etag = `"${createHash('sha256').update(body).digest('base64url')}"`;
+      res.setHeader('ETag', etag);
+      res.setHeader('Cache-Control', file.startsWith('/fonts/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      if (req.headers['if-none-match'] === etag) {
+        res.writeHead(304).end();
+        return;
+      }
+    }
     res.writeHead(200, {
       ...headers,
       'Content-Type': mime[file.split('.').at(-1)] ?? 'application/octet-stream'

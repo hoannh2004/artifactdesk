@@ -134,6 +134,8 @@ services:
       KC_PROXY_HEADERS: xforwarded
       KC_HOSTNAME: ${GALLERY_PUBLIC_ORIGIN:?Run npm run setup:env}/auth
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+    volumes:
+      - ./infra/keycloak/theme:/opt/keycloak/themes/artifactdesk:ro
     depends_on:
       postgres: { condition: service_healthy }
     networks: [edge, state]

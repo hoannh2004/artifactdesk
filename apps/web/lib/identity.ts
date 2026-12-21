@@ -16,14 +16,19 @@ export function connectIdentity(locale: string) {
       realm: config.realm,
       clientId: config.clientId
     });
-    session = keycloak.init({
+    const init = keycloak.init({
       onLoad: 'check-sso',
       pkceMethod: 'S256',
       checkLoginIframe: false,
       silentCheckSsoRedirectUri: window.location.origin + '/silent-sso.html',
       silentCheckSsoFallback: false,
       locale
-    }).then(() => keycloak);
+    });
+    // Bước kiểm tra ngầm chạy trong iframe và có thể không bao giờ trả lời, ví dụ khi mở sai tên miền.
+    const timeout = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('The identity service did not answer.')), 10_000);
+    });
+    session = Promise.race([init, timeout]).then(() => keycloak);
   }
   return session;
 }

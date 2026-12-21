@@ -9,7 +9,7 @@ export type Filters = { type: ArtifactType | 'all'; owner: OwnerFilter; sort: So
 
 const owners: Record<OwnerFilter, string> = { anyone: 'Bất kỳ ai', me: 'Bạn tạo', others: 'Được chia sẻ với bạn' };
 const sorts: Record<SortMode, string> = { manual: 'Thứ tự của bạn', opened: 'Mở gần đây nhất', title: 'Tên từ A đến Z' };
-const button = 'flex h-9 items-center gap-1 rounded-[10px] px-2.5 text-sm text-ink transition-colors duration-150 hover:bg-soft aria-expanded:bg-soft';
+const button = 'flex h-11 items-center gap-1.5 rounded-full bg-raised px-4 text-sm max-sm:gap-1 max-sm:px-3 font-semibold text-ink transition-colors duration-150 hover:bg-soft-hover aria-expanded:bg-soft-hover';
 
 export function FilterBar({ filters, onChange, view, onViewChange, children }: {
   filters: Filters;
@@ -20,7 +20,7 @@ export function FilterBar({ filters, onChange, view, onViewChange, children }: {
 }) {
   const typeLabel = filters.type === 'all' ? 'Loại' : typeInfo(filters.type).label;
   return (
-    <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+    <div className="flex flex-wrap items-center gap-2 max-sm:gap-1">
       <Dropdown
         id="type" label={filters.type === 'all' ? 'Loại' : `Loại: ${typeLabel}`} triggerClassName={button}
         items={[
@@ -44,7 +44,7 @@ export function FilterBar({ filters, onChange, view, onViewChange, children }: {
       <ViewToggle view={view} onChange={onViewChange} />
       <Dropdown
         id="sort" label={`Sắp xếp: ${sorts[filters.sort]}`} align="right"
-        triggerClassName={`grid size-9 place-items-center rounded-[10px] transition-colors duration-150 hover:bg-soft aria-expanded:bg-soft ${filters.sort === 'manual' ? '' : 'bg-soft'}`}
+        triggerClassName={`grid size-11 place-items-center rounded-full transition-colors duration-150 hover:bg-soft-hover aria-expanded:bg-soft-hover ${filters.sort === 'manual' ? 'bg-raised' : 'bg-soft-hover'}`}
         items={(Object.keys(sorts) as SortMode[]).map((id) => ({
           id, label: sorts[id], checked: filters.sort === id, onSelect: () => onChange({ sort: id })
         }))}

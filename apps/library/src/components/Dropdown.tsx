@@ -102,7 +102,7 @@ export function Dropdown({ id, label, items, children, className = '', triggerCl
       {open && (
         <div
           ref={panel} style={{ width }}
-          className={`animate-menu absolute top-full z-30 mt-1.5 rounded-[14px] border border-menu-line bg-menu p-2 shadow-menu
+          className={`animate-menu absolute top-full z-30 mt-1.5 rounded-[20px] border border-menu-line bg-menu p-2 shadow-menu
             ${align === 'right' ? 'origin-top-right' : 'origin-top-left'}`}
         >
           <MenuList label={label} items={items} onSelect={select} onLeave={() => setOpenMenu(null)} />
@@ -158,7 +158,7 @@ function MenuList({ label, items, onSelect, onLeave, onBack }: {
               aria-disabled={item.disabled || undefined}
               aria-haspopup={item.children ? 'menu' : undefined}
               aria-expanded={item.children ? expanded : undefined}
-              className={`flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-sm focus:bg-soft focus-visible:-outline-offset-2
+              className={`flex min-h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm focus:bg-soft focus-visible:-outline-offset-2
                 aria-expanded:bg-soft aria-disabled:text-disabled`}
               onPointerMove={(event) => {
                 if (item.disabled || event.pointerType === 'touch') return;
@@ -227,7 +227,7 @@ function Submenu({ autoFocus, ...list }: Parameters<typeof MenuList>[0] & { auto
     <div ref={box} className={`z-10 ${place}`}>
       <div
         style={side === 'inline' ? undefined : { width: SUBMENU_WIDTH }}
-        className={side === 'inline' ? '' : `animate-menu rounded-[14px] border border-menu-line bg-menu p-2 shadow-menu
+        className={side === 'inline' ? '' : `animate-menu rounded-[20px] border border-menu-line bg-menu p-2 shadow-menu
           ${side === 'right' ? 'origin-top-left' : 'origin-top-right'}`}
       >
         <MenuList {...list} />
