@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Thư viện của bạn</title>
+    <script>
+      // Đặt class "dark" trước khi trang vẽ lần đầu. Dùng chung khóa lưu với trang ArtifactDesk.
+      (() => {
+        const system = matchMedia('(prefers-color-scheme: dark)');
+        const apply = () => {
+          let theme = 'system';
+          try { theme = localStorage.getItem('artifactdesk.theme') ?? 'system'; } catch {}
+          document.documentElement.classList.toggle('dark', theme === 'dark' || (theme !== 'light' && system.matches));
+        };
+        apply();
+        system.addEventListener('change', apply);
+        addEventListener('storage', apply);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

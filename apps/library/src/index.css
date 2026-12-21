@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --ink: #1f1f1e;
+  --muted: #6b6b68;
+  --disabled: #a3a39f;
+  --soft: #f3f3f2;
+  --soft-hover: #ededeb;
+  --line: #e8e8e5;
+  --menu: #ffffff;
+  --menu-line: #ededea;
+  --raised: #ffffff;
+  --solid: #1f1f1e;
+  --on-solid: #ffffff;
+  --paper: #ffffff;
+  --paper-ink: #2b2b29;
+  --paper-muted: #6b6b68;
+}
+
+.dark {
+  color-scheme: dark;
+  --page: #1a1a19;
+  --ink: #ececea;
+  --muted: #a5a5a0;
+  --disabled: #6f6f6b;
+  --soft: #272726;
+  --soft-hover: #30302e;
+  --line: #353533;
+  --menu: #262625;
+  --menu-line: #3a3a37;
+  --raised: #3a3a38;
+  --solid: #ececea;
+  --on-solid: #1a1a19;
+  --paper: #353533;
+  --paper-ink: #e6e6e3;
+  --paper-muted: #b0b0ab;
+}
+
+/* Màu của từng loại tài nguyên: --tile là nền, --tile-ink là icon. */
+[data-type="document"] { --tile: #cfe2fb; --tile-ink: #2563b8; }
+[data-type="slides"] { --tile: #f8d8c8; --tile-ink: #9a3f14; }
+[data-type="sheet"] { --tile: #c9ebc9; --tile-ink: #1b7a2e; }
+[data-type="design"] { --tile: #dcd6f7; --tile-ink: #5b3fc4; }
+[data-type="data"] { --tile: #f8cfcf; --tile-ink: #b42323; }
+[data-type="board"] { --tile: #f9d0e0; --tile-ink: #a0275c; }
+[data-type="custom"] { --tile: #dadad8; --tile-ink: #444444; }
+
+.dark [data-type="document"] { --tile: #1d324d; --tile-ink: #8fbcf5; }
+.dark [data-type="slides"] { --tile: #47291b; --tile-ink: #f0a582; }
+.dark [data-type="sheet"] { --tile: #1e3d24; --tile-ink: #86d194; }
+.dark [data-type="design"] { --tile: #322a55; --tile-ink: #b9a9f7; }
+.dark [data-type="data"] { --tile: #4a2323; --tile-ink: #f39d9d; }
+.dark [data-type="board"] { --tile: #482334; --tile-ink: #f09cc0; }
+.dark [data-type="custom"] { --tile: #393937; --tile-ink: #c9c9c5; }
+
+@theme inline {
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-disabled: var(--disabled);
+  --color-soft: var(--soft);
+  --color-soft-hover: var(--soft-hover);
+  --color-line: var(--line);
+  --color-menu: var(--menu);
+  --color-menu-line: var(--menu-line);
+  --color-raised: var(--raised);
+  --color-solid: var(--solid);
+  --color-on-solid: var(--on-solid);
+  --color-paper: var(--paper);
+  --color-paper-ink: var(--paper-ink);
+  --color-paper-muted: var(--paper-muted);
+  --color-tile: var(--tile);
+  --color-tile-ink: var(--tile-ink);
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: Georgia, "Tiempos Text", "Noto Serif", serif;
+  --shadow-menu: 0 8px 30px rgba(0, 0, 0, 0.12);
+  --animate-menu: menu-in 120ms ease-out;
+}
+
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+@layer base {
+  body { background: var(--page); color: var(--ink); font-size: 14px; line-height: 20px; }
+  button, summary { cursor: pointer; }
+  button:disabled, [aria-disabled="true"] { cursor: default; }
+  :focus-visible { outline: 2px solid #5b8def; outline-offset: 2px; }
+  input[type="search"]::-webkit-search-cancel-button { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
