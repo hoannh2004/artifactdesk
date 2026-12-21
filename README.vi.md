@@ -23,6 +23,8 @@ Grafana chạy tại [localhost:3001](http://localhost:3001) khi bật profile g
 
 Với cổng Docker/K3s hoặc Amplify chạy trên tên miền riêng, đặt địa chỉ gốc HTTPS của cổng vào `GALLERY_PORTAL_ORIGIN`. Trang chào mừng tạo liên kết sang cổng đó khi chưa đặt hai biến backend Amplify.
 
+Để đo hiệu năng trang chào mừng bằng Cloudflare Web Analytics, thêm tên miền trong Cloudflare và đặt `GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN` thành token công khai trong đoạn mã Cloudflare cung cấp cho dự án Vercel tương ứng. Triển khai lại để áp dụng. Beacon chỉ chạy trên trang chào mừng khi khách chưa đăng nhập và địa chỉ không kèm query hay fragment. [Cấu hình Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/)
+
 ## Thêm artifact
 
 Trong cổng admin, nhập HTML bằng Monaco Editor hoặc tải tệp lên. Quản trị viên có thể giới hạn artifact cho một người dùng hoặc chia sẻ với mọi thành viên đã đăng nhập. Tài khoản xuất hiện trong danh sách sau lần đăng nhập đầu tiên.

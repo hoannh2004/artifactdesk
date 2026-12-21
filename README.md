@@ -23,6 +23,8 @@ To serve sign-in and registration on the same domain as the welcome page, set `A
 
 For a separately hosted Docker/K3s or Amplify portal, set `GALLERY_PORTAL_ORIGIN` to its HTTPS origin. The welcome page generates links to that portal when the Amplify backend variables are unset.
 
+To measure the public welcome pages with Cloudflare Web Analytics, add the hostname in Cloudflare and set `GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN` to the public site token from the generated snippet in the corresponding Vercel project. Redeploy to apply it. The beacon runs for signed-out visits to the welcome pages without a query string or fragment. [Cloudflare Web Analytics setup](https://developers.cloudflare.com/web-analytics/get-started/)
+
 ## Add an artifact
 
 The private admin portal accepts HTML in a local Monaco editor and can share an artifact with all members or with one person. Members appear in the admin list after their first sign-in. The NestJS API authorizes each read, encrypts content before upload to MinIO and encrypts artifact metadata in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Private previews render HTML in a sandbox with scripts disabled.

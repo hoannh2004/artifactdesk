@@ -8,6 +8,10 @@ const privatePortal = process.env.GALLERY_PORTAL === '1';
 const backendUrl = process.env.AMPLIFY_BACKEND_URL;
 const publishableKey = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
 const unifiedPortal = !privatePortal && Boolean(backendUrl || publishableKey);
+const analyticsToken = unifiedPortal ? (process.env.GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN ?? '').trim() : '';
+if (analyticsToken && !/^[a-f\d]{32}$/i.test(analyticsToken)) {
+  throw new Error('GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN must be the public site token from the Cloudflare Web Analytics snippet.');
+}
 const endpoint = unifiedPortal ? URL.parse(backendUrl ?? '') : null;
 if (unifiedPortal && (!endpoint || !isPublishableKey(publishableKey) || endpoint.href !== endpoint.origin + '/'
   || (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(endpoint.hostname))))) {
@@ -47,10 +51,14 @@ const previews = {
   expense: '<div class="receipt"><span>MỖI NGƯỜI</span><strong>187.500 <small>₫</small></strong><i></i><i></i></div>'
 };
 
-function page(lang, title, description, body, path = '/', actions = '', portalRoute = '') {
+function page(lang, title, description, body, { path = '/', actions = '', portalRoute = '', welcome = false } = {}) {
   const text = locales[lang];
   const home = text.prefix + '/';
   const theme = lang === 'vi' ? ['Giao diện', 'Hệ thống', 'Sáng', 'Tối'] : ['Appearance', 'System', 'Light', 'Dark'];
+  const analytics = welcome && analyticsToken;
+  const analyticsScript = analytics ? ' https://static.cloudflareinsights.com/beacon.min.js' : '';
+  const analyticsConnect = analytics ? ' https://cloudflareinsights.com/cdn-cgi/rum' : '';
+  const analyticsData = analytics ? ` data-web-analytics="${analyticsToken}"` : '';
   const switches = Object.entries(locales).map(([code, locale]) =>
     `<a href="${portalRoute ? `/${code}/${portalRoute}/` : locale.prefix + path}" lang="${code}" hreflang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
   ).join('');
@@ -65,9 +73,9 @@ function page(lang, title, description, body, path = '/', actions = '', portalRo
   <meta property="og:description" content="${escape(description)}">
   <meta name="theme-color" content="#f5faff">
   <title>${escape(title)}</title>
-  ${unifiedPortal ? `<meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ${escape(endpoint.origin)}; base-uri 'none'; form-action 'none'">
-  ${portalRoute || path === '/' ? '<script type="module" src="/portal.js"></script>' : ''}` : ''}
+  ${unifiedPortal ? `<meta name="referrer" content="${analytics ? 'strict-origin' : 'no-referrer'}">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${analyticsScript}; style-src 'self'; img-src 'self'; connect-src ${escape(endpoint.origin)}${analyticsConnect}; base-uri 'none'; form-action 'none'">
+  ${portalRoute || welcome ? `<script type="module" src="/portal.js"${analyticsData}></script>` : ''}` : ''}
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -144,7 +152,7 @@ function welcomePage(lang) {
         <img src="/library-hero.webp" width="880" height="704" alt="" fetchpriority="high">
       </div>
     </section>
-  </main>`);
+  </main>`, { welcome: true });
 }
 
 function portalPage(lang, route) {
@@ -156,7 +164,7 @@ function portalPage(lang, route) {
     <section class="portal-panel" data-portal="${route}">
       <p class="portal-status" role="status">${copy.checking}</p>
     </section>
-  </main>`, '/', '', route);
+  </main>`, { portalRoute: route });
 }
 
 function homePage(lang) {
@@ -203,8 +211,8 @@ function homePage(lang) {
       <button class="button primary" type="button" data-copy-prompt>${text.copyPrompt}</button>
       ${repository ? `<a class="button" href="${escape(repository + guidePath)}" target="_blank" rel="noopener noreferrer">${text.guide} ↗</a>` : ''}
     </div>
-  </dialog>`, '/gallery/', `<a class="button" href="/${lang}/user">${text.account}</a>
-        <button type="button" class="button primary" data-open-add><span aria-hidden="true">+</span> ${text.add}</button>`);
+  </dialog>`, { path: '/gallery/', actions: `<a class="button" href="/${lang}/user">${text.account}</a>
+        <button type="button" class="button primary" data-open-add><span aria-hidden="true">+</span> ${text.add}</button>` });
 }
 
 function detail(entry, lang) {
@@ -227,7 +235,7 @@ function detail(entry, lang) {
         <div class="detail-actions">${url ? '' : open}<button type="button" class="button primary" data-copy-link>${text.copyLink}</button></div>
       </div>
       ${preview}
-    </main>`, artifactPath(entry));
+    </main>`, { path: artifactPath(entry) });
 }
 
 async function previewSource(entry, lang) {

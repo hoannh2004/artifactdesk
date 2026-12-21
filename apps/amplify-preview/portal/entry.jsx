@@ -142,3 +142,16 @@ if (portal) {
   if (languageSwitch && query.get('register') === '1') languageSwitch.href += '?register=1';
   createRoot(portal).render(<Portal route={portal.dataset.portal} />);
 }
+
+const analytics = document.querySelector('script[data-web-analytics]')?.dataset.webAnalytics;
+// AWS email verification can return to the welcome route with a query or fragment.
+if (analytics && !window.location.search && !window.location.hash) {
+  void backend.auth.getSession().then(({ data, error }) => {
+    if (error || data.session) return;
+    const beacon = document.createElement('script');
+    beacon.type = 'module';
+    beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+    beacon.dataset.cfBeacon = JSON.stringify({ token: analytics, spa: false });
+    document.head.append(beacon);
+  }).catch(() => {});
+}
