@@ -192,7 +192,7 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
 
   return <div className="mx-auto min-h-dvh max-w-6xl px-4 sm:px-8">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 py-4">
-      <a href={home} className="font-bold tracking-tight">Codex Gallery</a>
+      <a href={home} className="font-bold tracking-tight">ArtifactDesk</a>
       <nav aria-label={text.language} className="flex items-center gap-3 text-sm">
         <a href={`/vi/${portal}`} lang="vi" aria-current={locale === 'vi' ? 'page' : undefined}>VI</a>
         <a href={`/en/${portal}`} lang="en" aria-current={locale === 'en' ? 'page' : undefined}>EN</a>

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 41,
-  "title": "Codex Gallery",
+  "title": "ArtifactDesk",
   "uid": "codex-gallery",
   "time": {"from": "now-1h", "to": "now"},
   "refresh": "30s",

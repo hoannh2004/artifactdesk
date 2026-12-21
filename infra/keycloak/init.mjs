@@ -41,13 +41,14 @@ async function admin(path, method = 'GET', data, allowed = []) {
   return response;
 }
 
+const displayName = 'ArtifactDesk';
 const path = '/' + config.realm;
 const existing = await admin(path, 'GET', undefined, [404]);
 if (existing.status === 404) {
   await admin('', 'POST', {
     realm: config.realm,
     enabled: true,
-    displayName: 'Codex Gallery',
+    displayName,
     registrationAllowed: false,
     resetPasswordAllowed: false,
     loginWithEmailAllowed: false,
@@ -111,7 +112,7 @@ for (const { username, password, role } of users) {
 }
 
 const realm = await (await admin(path)).json();
-if (!realm.registrationAllowed) {
-  await admin(path, 'PUT', { registrationAllowed: true });
+if (!realm.registrationAllowed || realm.displayName !== displayName) {
+  await admin(path, 'PUT', { registrationAllowed: true, displayName });
 }
 console.log('Keycloak realm, registration and initial roles are ready.');

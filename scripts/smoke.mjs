@@ -14,7 +14,7 @@ for (const [lang, prefix] of [['vi', ''], ['en', '/en']]) {
   const home = await fetchPage(prefix + '/');
   const gallery = await home.text();
   assert.ok(gallery.includes(`<html lang="${lang}">`));
-  assert.match(gallery, /<title>(Codex Gallery|ArtifactDesk) · /);
+  assert.match(gallery, /<title>ArtifactDesk · /);
   assert.match(gallery, /id="welcome"/);
   assert.doesNotMatch(gallery, /data-open-add|data-card/);
   if (gallery.includes(`href="/${lang}/login/"`)) {

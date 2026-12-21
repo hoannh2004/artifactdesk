@@ -1,4 +1,4 @@
-# Codex Gallery
+# ArtifactDesk
 
 English · [Tiếng Việt](README.vi.md)
 

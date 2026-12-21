@@ -17,7 +17,7 @@ services:
       context: .
       args:
         GALLERY_PORTAL: '1'
-    image: ${GALLERY_IMAGE:-codex-artifact-gallery:local}
+    image: ${GALLERY_IMAGE:-artifactdesk:local}
     read_only: true
     environment:
       GALLERY_API_ORIGIN: http://api:3001
@@ -28,7 +28,7 @@ services:
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    image: ${GALLERY_WEB_IMAGE:-codex-gallery-web:local}
+    image: ${GALLERY_WEB_IMAGE:-artifactdesk-web:local}
     networks: [edge]
     restart: unless-stopped
 
@@ -36,7 +36,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    image: ${GALLERY_API_IMAGE:-codex-gallery-api:local}
+    image: ${GALLERY_API_IMAGE:-artifactdesk-api:local}
     command: ["/bin/sh", "-ec", "npm run db:deploy && exec node dist/main.js"]
     environment:
       GALLERY_PUBLIC_ORIGIN: ${GALLERY_PUBLIC_ORIGIN:?Run npm run setup:env}
@@ -92,7 +92,7 @@ services:
     build:
       context: .
       dockerfile: infra/minio/Dockerfile
-    image: ${GALLERY_MINIO_IMAGE:-codex-gallery-minio:local}
+    image: ${GALLERY_MINIO_IMAGE:-artifactdesk-minio:local}
     command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
@@ -104,7 +104,7 @@ services:
     restart: unless-stopped
 
   minio-init:
-    image: ${GALLERY_MINIO_IMAGE:-codex-gallery-minio:local}
+    image: ${GALLERY_MINIO_IMAGE:-artifactdesk-minio:local}
     entrypoint: ["/bin/sh", "/minio-init.sh"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}

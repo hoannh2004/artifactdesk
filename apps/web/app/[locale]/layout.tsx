@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import '../globals.css';
 
 export const metadata: Metadata = {
-  title: 'Codex Gallery',
+  title: 'ArtifactDesk',
   robots: { index: false, follow: false }
 };
 

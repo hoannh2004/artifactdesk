@@ -26,13 +26,13 @@ jobs:
         with:
           node-version: 22
       - name: Build image
-        run: docker build --tag codex-gallery:ci .
+        run: docker build --tag artifactdesk:ci .
       - name: Test published pages and preview headers
         run: |
           set -euo pipefail
-          docker run --detach --rm --name codex-gallery-ci --read-only --publish 127.0.0.1::8080 codex-gallery:ci
-          trap 'docker stop codex-gallery-ci' EXIT
-          gallery_url="http://$(docker port codex-gallery-ci 8080/tcp)"
+          docker run --detach --rm --name artifactdesk-ci --read-only --publish 127.0.0.1::8080 artifactdesk:ci
+          trap 'docker stop artifactdesk-ci' EXIT
+          gallery_url="http://$(docker port artifactdesk-ci 8080/tcp)"
           curl --fail --silent --show-error --retry 15 --retry-all-errors --max-time 5 --retry-delay 1 --output /dev/null "$gallery_url/"
           node scripts/smoke.mjs "$gallery_url"
 

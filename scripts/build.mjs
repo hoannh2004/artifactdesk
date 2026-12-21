@@ -19,7 +19,7 @@ if (unifiedPortal && (!endpoint || !isPublishableKey(publishableKey) || endpoint
 }
 const portalText = unifiedPortal ? (await import('../apps/amplify-preview/app/text.js')).text : null;
 const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
-const name = unifiedPortal ? 'ArtifactDesk' : config.name;
+const { name } = config;
 const externalPortal = process.env.GALLERY_PORTAL_ORIGIN ? new URL(process.env.GALLERY_PORTAL_ORIGIN) : null;
 if (externalPortal && (externalPortal.protocol !== 'https:' || externalPortal.href !== externalPortal.origin + '/')) {
   throw new Error('GALLERY_PORTAL_ORIGIN must be an HTTPS origin.');
