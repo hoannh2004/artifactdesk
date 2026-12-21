@@ -50,6 +50,7 @@ const previews = {
 function page(lang, title, description, body, path = '/', actions = '', portalRoute = '') {
   const text = locales[lang];
   const home = text.prefix + '/';
+  const theme = lang === 'vi' ? ['Giao diện', 'Theo hệ thống', 'Sáng', 'Tối'] : ['Appearance', 'System', 'Light', 'Dark'];
   const switches = Object.entries(locales).map(([code, locale]) =>
     `<a href="${portalRoute ? `/${code}/${portalRoute}/` : locale.prefix + path}" lang="${code}" hreflang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
   ).join('');
@@ -67,6 +68,7 @@ function page(lang, title, description, body, path = '/', actions = '', portalRo
   ${unifiedPortal ? `<meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ${escape(endpoint.origin)}; base-uri 'none'; form-action 'none'">
   ${portalRoute || path === '/' ? '<script type="module" src="/portal.js"></script>' : ''}` : ''}
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
@@ -75,6 +77,11 @@ function page(lang, title, description, body, path = '/', actions = '', portalRo
     <div class="shell topbar-inner">
       <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><span class="brand-mark" aria-hidden="true"></span>${escape(name)}</a>
       <div class="topbar-actions">
+        <select class="theme-select" data-theme-select aria-label="${theme[0]}">
+          <option value="system">${theme[1]}</option>
+          <option value="light">${theme[2]}</option>
+          <option value="dark">${theme[3]}</option>
+        </select>
         <nav class="languages" aria-label="${text.language}">${switches}</nav>
       ${actions}
       </div>
@@ -238,7 +245,7 @@ async function previewSource(entry, lang) {
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const asset of ['style.css', 'app.js', 'library-hero.webp']) {
+for (const asset of ['style.css', 'app.js', 'theme.js', 'library-hero.webp']) {
   await copyFile(new URL(`../site/${asset}`, import.meta.url), new URL(asset, output));
 }
 if (unifiedPortal) {
