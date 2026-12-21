@@ -1,12 +1,44 @@
-# ArtifactDesk
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg">
+    <img src="brand/logo.svg" width="400" alt="ArtifactDesk">
+  </picture>
+</h1>
 
-English · [Tiếng Việt](README.vi.md)
+<p align="center">A library for documents, slides, reports, and interactive artifacts.</p>
+
+<p align="center">English · <a href="README.vi.md">Tiếng Việt</a></p>
+
+<p align="center"><a href="https://github.com/hoannh2004/artifactdesk/actions/workflows/ci.yml"><img src="https://github.com/hoannh2004/artifactdesk/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a></p>
+
+<table>
+<tr>
+<td width="60" align="center"><img src="brand/icons/languages.svg" width="40" height="40" alt=""></td>
+<td><strong>Two languages</strong><br>The site is available in Vietnamese and English.</td>
+</tr>
+<tr>
+<td width="60" align="center"><img src="brand/icons/library.svg" width="40" height="40" alt=""></td>
+<td><strong>Personal library</strong><br>Search saved links and filter them by type, from documents to code.</td>
+</tr>
+<tr>
+<td width="60" align="center"><img src="brand/icons/vault.svg" width="40" height="40" alt=""></td>
+<td><strong>Private vault</strong><br>Publish encrypted HTML artifacts and choose who can open each one.</td>
+</tr>
+<tr>
+<td width="60" align="center"><img src="brand/icons/appearance.svg" width="40" height="40" alt=""></td>
+<td><strong>Light, dark, or system</strong><br>Choose an appearance, or follow your device setting.</td>
+</tr>
+</table>
 
 ArtifactDesk is a library for documents, slides, reports, and interactive artifacts. Vercel hosts the bilingual site. Amplify manages accounts, email verification, and each account's saved links in PostgreSQL. The Docker stack provides a private vault with Keycloak and separate portals for administrators and members.
 
 The project roadmap includes MCP uploads and downloads for AI agents, with access scoped to each lab group.
 
-## Run with Docker
+A new library interface is in [`apps/library`](apps/library/README.md). It runs on its own with sample data.
+
+<a id="run-with-docker"></a>
+
+## <img src="brand/icons/docker.svg" width="28" height="28" align="top" alt=""> Run with Docker
 
 ```sh
 npm run setup:env
@@ -17,7 +49,9 @@ Open [localhost:8080](http://localhost:8080) and choose **Sign in** or **Create 
 
 Grafana is available locally at [localhost:3001](http://localhost:3001) when the monitoring profile is enabled. Its Prometheus data source is provisioned. PostgreSQL, Redis and MinIO stay on the internal Docker network. Keep the encryption key with your encrypted backups. Use an HTTPS origin for deployments that accept traffic beyond localhost.
 
-## Connect the welcome page to a sign-in portal
+<a id="connect-the-welcome-page-to-a-sign-in-portal"></a>
+
+## <img src="brand/icons/portal.svg" width="28" height="28" align="top" alt=""> Connect the welcome page to a sign-in portal
 
 To serve sign-in and registration on the same domain as the welcome page, set `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` in the Vercel project for that environment. Use the publishable key from its Amplify deployment. Add the exact Vercel HTTPS origin to `backend.auth.trustedOrigins` in the Amplify deployment configuration kept outside Git, then deploy that Amplify environment before deploying Vercel. Keep its `requireEmailVerification` setting enabled.
 
@@ -25,7 +59,9 @@ For a separately hosted Docker/K3s or Amplify portal, set `GALLERY_PORTAL_ORIGIN
 
 To measure the public welcome pages with Cloudflare Web Analytics, add the hostname in Cloudflare and set `GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN` to the public site token from the generated snippet in the corresponding Vercel project. Redeploy to apply it. The beacon runs for signed-out visits to the welcome pages without a query string or fragment. [Cloudflare Web Analytics setup](https://developers.cloudflare.com/web-analytics/get-started/)
 
-## Add an artifact
+<a id="add-an-artifact"></a>
+
+## <img src="brand/icons/add.svg" width="28" height="28" align="top" alt=""> Add an artifact
 
 The private admin portal accepts HTML in a local Monaco editor and can share an artifact with all members or with one person. Members appear in the admin list after their first sign-in. The NestJS API authorizes each read, encrypts content before upload to MinIO and encrypts artifact metadata in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Private previews render HTML in a sandbox with scripts disabled.
 
@@ -39,7 +75,9 @@ npm run add -- --slug weekly-planner --title 'Weekly Planner' \
 
 To add an English translation to a Vietnamese entry, use `--title-en`, `--description-en`, and `--category-en` together. Use `--file-en` for a separate English HTML file. Signed-in members can open shared routes at `/a/<slug>/` and `/en/a/<slug>/`. Run `npm run dev` to preview the welcome page without Docker.
 
-## Environments
+<a id="environments"></a>
+
+## <img src="brand/icons/environments.svg" width="28" height="28" align="top" alt=""> Environments
 
 | Git branch | Target |
 | --- | --- |

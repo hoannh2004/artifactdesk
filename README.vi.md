@@ -1,12 +1,44 @@
-# ArtifactDesk
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo-dark.svg">
+    <img src="brand/logo.svg" width="400" alt="ArtifactDesk">
+  </picture>
+</h1>
 
-[English](README.md) · Tiếng Việt
+<p align="center">Thư viện cho tài liệu, slide, báo cáo và artifact tương tác.</p>
+
+<p align="center"><a href="README.md">English</a> · Tiếng Việt</p>
+
+<p align="center"><a href="https://github.com/hoannh2004/artifactdesk/actions/workflows/ci.yml"><img src="https://github.com/hoannh2004/artifactdesk/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a></p>
+
+<table>
+<tr>
+<td width="60" align="center"><img src="brand/icons/languages.svg" width="40" height="40" alt=""></td>
+<td><strong>Hai ngôn ngữ</strong><br>Trang web có tiếng Việt và tiếng Anh.</td>
+</tr>
+<tr>
+<td width="60" align="center"><img src="brand/icons/library.svg" width="40" height="40" alt=""></td>
+<td><strong>Thư viện cá nhân</strong><br>Tìm các liên kết đã lưu và lọc theo loại, từ tài liệu đến mã nguồn.</td>
+</tr>
+<tr>
+<td width="60" align="center"><img src="brand/icons/vault.svg" width="40" height="40" alt=""></td>
+<td><strong>Kho riêng</strong><br>Đăng artifact HTML được mã hóa và chọn ai được mở từng mục.</td>
+</tr>
+<tr>
+<td width="60" align="center"><img src="brand/icons/appearance.svg" width="40" height="40" alt=""></td>
+<td><strong>Sáng, tối hoặc theo hệ thống</strong><br>Chọn giao diện bạn thích, hoặc theo cài đặt của thiết bị.</td>
+</tr>
+</table>
 
 ArtifactDesk là thư viện cho tài liệu, slide, báo cáo và artifact tương tác. Vercel chạy trang web song ngữ. Amplify quản lý tài khoản, xác minh email và lưu liên kết riêng của từng tài khoản trong PostgreSQL. Docker cung cấp kho riêng dùng Keycloak với cổng quản trị và cổng thành viên.
 
 Dự án hướng đến việc cho phép các AI agent tải lên và tải xuống qua MCP theo quyền của từng nhóm lab.
 
-## Chạy Docker
+Giao diện thư viện mới nằm ở [`apps/library`](apps/library/README.md), chạy riêng với dữ liệu mẫu.
+
+<a id="chạy-docker"></a>
+
+## <img src="brand/icons/docker.svg" width="28" height="28" align="top" alt=""> Chạy Docker
 
 ```sh
 npm run setup:env
@@ -17,7 +49,9 @@ Mở [localhost:8080](http://localhost:8080) và chọn **Đăng nhập** hoặc
 
 Grafana chạy tại [localhost:3001](http://localhost:3001) khi bật profile giám sát. PostgreSQL, Redis và MinIO nằm trong mạng nội bộ Docker. Giữ khóa mã hóa cùng bản sao lưu đã mã hóa. Dùng HTTPS khi triển khai ngoài localhost.
 
-## Kết nối trang chào mừng với cổng đăng nhập
+<a id="kết-nối-trang-chào-mừng-với-cổng-đăng-nhập"></a>
+
+## <img src="brand/icons/portal.svg" width="28" height="28" align="top" alt=""> Kết nối trang chào mừng với cổng đăng nhập
 
 Để trang đăng nhập, đăng ký và trang chào mừng cùng tên miền, đặt `AMPLIFY_BACKEND_URL` và `AMPLIFY_BACKEND_PUBLISHABLE_KEY` trong dự án Vercel của môi trường tương ứng. Dùng khóa công khai từ bản triển khai Amplify. Thêm đúng địa chỉ gốc HTTPS của Vercel vào `backend.auth.trustedOrigins` trong cấu hình triển khai Amplify lưu ngoài Git, rồi triển khai môi trường Amplify trước khi triển khai Vercel. Giữ cấu hình `requireEmailVerification` bật.
 
@@ -25,7 +59,9 @@ Với cổng Docker/K3s hoặc Amplify chạy trên tên miền riêng, đặt �
 
 Để đo hiệu năng trang chào mừng bằng Cloudflare Web Analytics, thêm tên miền trong Cloudflare và đặt `GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN` thành token công khai trong đoạn mã Cloudflare cung cấp cho dự án Vercel tương ứng. Triển khai lại để áp dụng. Beacon chỉ chạy trên trang chào mừng khi khách chưa đăng nhập và địa chỉ không kèm query hay fragment. [Cấu hình Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/)
 
-## Thêm artifact
+<a id="thêm-artifact"></a>
+
+## <img src="brand/icons/add.svg" width="28" height="28" align="top" alt=""> Thêm artifact
 
 Trong cổng admin, nhập HTML bằng Monaco Editor hoặc tải tệp lên. Quản trị viên có thể giới hạn artifact cho một người dùng hoặc chia sẻ với mọi thành viên đã đăng nhập. Tài khoản xuất hiện trong danh sách sau lần đăng nhập đầu tiên.
 
@@ -41,7 +77,9 @@ npm run add -- --slug weekly-planner --title 'Kế hoạch tuần' \
 
 Dùng đồng thời `--title-en`, `--description-en` và `--category-en` nếu muốn thêm bản dịch tiếng Anh cho mục tiếng Việt. Dùng `--file-en` nếu có tệp HTML tiếng Anh riêng. Thư viện thành viên ở `/gallery/` và `/en/gallery/`. Chạy `npm run dev` để xem trang chào mừng cục bộ.
 
-## Môi trường
+<a id="môi-trường"></a>
+
+## <img src="brand/icons/environments.svg" width="28" height="28" align="top" alt=""> Môi trường
 
 | Nhánh Git | Môi trường |
 | --- | --- |
