@@ -1,9 +1,11 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type Keycloak from 'keycloak-js';
 import { io } from 'socket.io-client';
+import { ArtifactForm } from '@/components/artifact-form';
+import { ConfirmButton } from '@/components/confirm-button';
+import { GroupPanel } from '@/components/group-panel';
 import { Logo, shapes } from '@/components/logo';
 import { ThemeSwitch } from '@/components/theme-switch';
 import { Button } from '@/components/ui/button';
@@ -11,26 +13,15 @@ import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { connectIdentity, privateApi, PrivateApiError } from '@/lib/identity';
 import { privateText } from '@/lib/private-text';
+import type { Artifact, Draft, Group, Member, User } from '@/lib/vault';
 
-const HtmlEditor = dynamic(() => import('./html-editor').then((module) => module.HtmlEditor), { ssr: false });
-const previewPolicy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
-const initialHtml = '<!doctype html>\n<html>\n<body>\n  <h1>Artifact</h1>\n</body>\n</html>';
+// Artifacts run their own inline code in an isolated frame with no network access and no access to this page.
+const previewPolicy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'";
 const returnPathKey = 'gallery.returnPath';
 const allowedReturnPath = /^\/(?:en\/)?(?:gallery|(?:a|previews)\/[a-z0-9-]+)\/(?:index\.html)?$/;
 const flag = 'h-3.5 w-5 rounded-[3px] object-cover shadow-[0_0_0_1px_#0000001a]';
 const languageLink = 'flex h-8 items-center gap-1.5 px-2.5 max-sm:px-1.5 rounded-full text-xs font-semibold text-muted hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-sm';
-const field = 'grid gap-2 text-sm font-semibold';
-type Member = { id: string; username: string };
-type User = { username: string; admin: boolean };
-type Artifact = {
-  id: string;
-  title: string;
-  description: string;
-  shared: boolean;
-  viewerId?: string;
-  status: 'PENDING' | 'READY' | 'FAILED';
-  createdAt: string;
-};
+const filter = 'min-h-10 max-w-60 truncate rounded-full bg-surface px-4 text-sm font-semibold text-muted hover:text-ink aria-pressed:bg-ink aria-pressed:text-canvas';
 
 export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login' | 'admin' | 'user' }) {
   const text = privateText[locale];
@@ -42,8 +33,10 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [alert, setAlert] = useState('');
-  const [html, setHtml] = useState(initialHtml);
-  const [selection, setSelection] = useState('admins');
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [view, setView] = useState('all');
+  const [form, setForm] = useState<{ artifact?: Artifact; source?: string }>();
+  const [namingGroup, setNamingGroup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ title: string; html: string }>();
   const admin = portal === 'admin';
@@ -54,10 +47,17 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
     READY: [text.ready, 'bg-ready text-on-ready'],
     FAILED: [text.failed, 'bg-danger text-on-danger']
   };
+  // A group can disappear while it is open, for example when its owner deletes it.
+  const group = groups.find(({ id }) => id === view);
+  const visible = artifacts.filter((artifact) => group ? artifact.groupId === group.id : view !== 'mine' || artifact.mine);
   const title = text[portal === 'login' ? 'private' : portal];
 
   const refresh = useCallback(async (adapter: Keycloak) => {
-    setArtifacts(await privateApi<Artifact[]>(adapter, 'artifacts'));
+    const [nextArtifacts, nextGroups] = await Promise.all([
+      privateApi<Artifact[]>(adapter, 'artifacts'), privateApi<Group[]>(adapter, 'groups')
+    ]);
+    setArtifacts(nextArtifacts);
+    setGroups(nextGroups);
   }, []);
 
   useEffect(() => {
@@ -85,6 +85,7 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
         return;
       }
       setUser(account);
+      if (query.get('create') === '1') setForm({});
     }).catch((error: unknown) => {
       if (!active) return;
       if (error instanceof PrivateApiError && error.status === 403) {
@@ -103,7 +104,7 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
     let active = true;
     const failure = () => { if (active) setAlert(text.error); };
     refresh(adapter).catch(failure);
-    if (admin) privateApi<Member[]>(adapter, 'members').then((list) => {
+    if (user?.admin) privateApi<Member[]>(adapter, 'members').then((list) => {
       if (active) setMembers(list);
     }).catch(failure);
 
@@ -126,32 +127,52 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
       active = false;
       socket.disconnect();
     };
-  }, [identity, canUsePortal, admin, refresh, text.error]);
+  }, [identity, canUsePortal, user?.admin, refresh, text.error]);
 
-  async function publish(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!identity) return;
-    const form = event.currentTarget;
-    const values = new FormData(form);
+  /** Runs one change, reloads the lists and shows a message if it fails. */
+  async function change(action: (adapter: Keycloak) => Promise<unknown>, messages: Record<number, string> = {}) {
+    if (!identity) return false;
     setBusy(true);
     setAlert('');
     try {
-      await privateApi(identity, 'artifacts', {
-        title: values.get('title'),
-        description: values.get('description'),
-        html,
-        shared: selection === 'members',
-        viewerId: selection === 'admins' || selection === 'members' ? null : selection
-      });
-      form.reset();
-      setHtml(initialHtml);
-      setSelection('admins');
+      await action(identity);
       await refresh(identity);
-    } catch {
-      setAlert(text.error);
+      return true;
+    } catch (error) {
+      setAlert((error instanceof PrivateApiError && messages[error.status]) || text.error);
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  async function save(draft: Draft) {
+    const id = form?.artifact?.id;
+    const saved = await change((adapter) => id
+      ? privateApi(adapter, `artifacts/${id}`, draft, 'PUT')
+      : privateApi(adapter, 'artifacts', draft), { 400: text.tooLarge, 409: text.conflict, 413: text.tooLarge });
+    if (saved) setForm(undefined);
+  }
+
+  async function edit(artifact: Artifact) {
+    if (!identity) return;
+    try {
+      const { html } = await privateApi<{ html: string }>(identity, `artifacts/${artifact.id}/content`);
+      setForm({ artifact, source: html });
+      window.scrollTo({ top: 0 });
+    } catch {
+      setAlert(text.error);
+    }
+  }
+
+  async function createGroup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = new FormData(event.currentTarget).get('name');
+    const created = await change(async (adapter) => {
+      const { id } = await privateApi<Group>(adapter, 'groups', { name });
+      setView(id);
+    });
+    if (created) setNamingGroup(false);
   }
 
   async function content(entry: Artifact, download = false) {
@@ -218,50 +239,63 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
       </Card>}
       {canUsePortal && <>
         <div className="flex flex-wrap gap-2">
+          <Button onClick={() => { setForm({}); setNamingGroup(false); }}><span aria-hidden="true">+</span> {text.create}</Button>
+          <Button variant="outline" onClick={() => { setNamingGroup(true); setForm(undefined); }}><span aria-hidden="true">+</span> {text.createGroup}</Button>
           <Button asChild variant="outline"><a href={gallery}>{text.gallery}</a></Button>
           {admin && <Button asChild variant="outline"><a href={`/${locale}/user`}>{text.user}</a></Button>}
           {user?.admin && !admin && <Button asChild variant="outline"><a href={`/${locale}/admin`}>{text.access}</a></Button>}
         </div>
-        {admin && <Card>
-          <h2 className="mb-6 text-2xl font-semibold">{text.publish}</h2>
-          <form onSubmit={publish} className="space-y-5">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <label className={field}>{text.title}<Input name="title" maxLength={160} required /></label>
-              <label className={field}>{text.description}<Input name="description" maxLength={800} /></label>
-              <label className={field}>{text.audience}
-                <span className="rounded-2xl border border-transparent bg-field pr-3 hover:border-line-strong"><select className="min-h-[46px] w-full rounded-2xl bg-transparent pl-4 text-base font-normal" value={selection} onChange={(event) => setSelection(event.target.value)}>
-                  <option value="admins">{text.admins}</option>
-                  <option value="members">{text.members}</option>
-                  {members.length > 0 && <optgroup label={text.assigned}>
-                    {members.map((member) => <option key={member.id} value={member.id}>{member.username}</option>)}
-                  </optgroup>}
-                </select></span>
-                <span className="text-sm font-normal text-muted">{text.assignedHint}</span>
-              </label>
-              <label className={`${field} content-start`}>{text.chooseFile}<Input type="file" accept=".html,.htm,text/html"
-                className="py-1.5 pl-2 text-sm leading-9 file:mr-3 file:h-9 file:rounded-xl file:bg-surface file:px-4 file:font-semibold file:text-ink" onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (file) void file.text().then(setHtml).catch(() => setAlert(text.error));
-                }} /></label>
+        {form && <ArtifactForm key={form.artifact?.id ?? 'new'} text={text} artifact={form.artifact} source={form.source} groupId={group?.id}
+          groups={groups} members={members} admin={Boolean(user?.admin)} busy={busy} onSave={(draft) => void save(draft)}
+          onPreview={(name, html) => setPreview({ title: name, html })} onCancel={() => setForm(undefined)} onError={() => setAlert(text.error)} />}
+        {namingGroup && <Card>
+          <form onSubmit={createGroup} className="grid max-w-xl gap-2">
+            <label htmlFor="group-name" className="text-sm font-semibold">{text.groupName}</label>
+            <Input id="group-name" name="name" required maxLength={80} autoFocus aria-describedby="group-hint" />
+            <p id="group-hint" className="text-sm text-muted">{text.groupHint}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button type="submit" disabled={busy}>{text.createGroup}</Button>
+              <Button type="button" variant="ghost" onClick={() => setNamingGroup(false)}>{text.cancel}</Button>
             </div>
-            <HtmlEditor label={text.html} value={html} edit={setHtml} />
-            <Button type="submit" className="min-h-12 px-6 text-base" disabled={busy}>{busy ? text.publishing : text.publish}</Button>
           </form>
         </Card>}
+        <div role="group" aria-label={text.filter} className="flex flex-wrap gap-2">
+          <button type="button" className={filter} aria-pressed={!group && view !== 'mine'} onClick={() => setView('all')}>{text.all}</button>
+          <button type="button" className={filter} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>{text.mine}</button>
+          {groups.map(({ id, name }) => <button key={id} type="button" className={filter} aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}
+        </div>
+        {group && user && <GroupPanel key={group.id} text={text} group={group} memberId={user.id} busy={busy}
+          onAdd={(username) => change((adapter) => privateApi(adapter, `groups/${group.id}/members`, { username }), { 404: text.unknownMember })}
+          onRemove={(memberId) => void change((adapter) => privateApi(adapter, `groups/${group.id}/members/${memberId}`, undefined, 'DELETE'))}
+          onDelete={() => void change((adapter) => privateApi(adapter, `groups/${group.id}`, undefined, 'DELETE'))} />}
         <Card aria-label={text.overview}>
           <h2 className="text-2xl font-semibold">{text.overview}</h2>
-          {!artifacts.length && <p className="mt-5 rounded-3xl bg-field px-6 py-12 text-center text-muted">{text.empty}</p>}
-          {artifacts.length > 0 && <ul className="mt-5 space-y-2.5">{artifacts.map((artifact) => {
+          {!visible.length && <div className="mt-5 rounded-3xl bg-field px-6 py-12 text-center text-muted">
+            <p>{text.empty}</p><p className="mt-1 text-sm">{text.emptyHint}</p>
+          </div>}
+          {visible.length > 0 && <ul className="mt-5 space-y-2.5">{visible.map((artifact) => {
             const [label, tone] = statuses[artifact.status];
+            const place = artifact.shared ? text.members : artifact.viewerId ? text.assigned
+              : artifact.groupId ? groups.find(({ id }) => id === artifact.groupId)?.name ?? text.group : text.privateAudience;
+            const notReady = artifact.status !== 'READY';
             return <li key={artifact.id} className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-field p-5">
               <div className="min-w-0 flex-1 basis-64 break-words">
                 <h3 className="text-lg font-semibold">{artifact.title}</h3>
                 {artifact.description && <p className="mt-0.5 text-muted">{artifact.description}</p>}
-                <p className={`mt-3 inline-block rounded-full px-3 py-1 text-xs font-semibold ${tone}`}>{label}</p>
+                {artifact.owner && !artifact.mine && <p className="mt-0.5 text-sm text-muted">{text.by} {artifact.owner}</p>}
+                <p className="mt-3 flex flex-wrap gap-1.5 text-xs font-semibold">
+                  <span className={`rounded-full px-3 py-1 ${tone}`}>{label}</span>
+                  <span className="max-w-full truncate rounded-full bg-surface px-3 py-1">{place}</span>
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" disabled={artifact.status !== 'READY'} onClick={() => void content(artifact)}>{text.preview}</Button>
-                <Button variant="outline" disabled={artifact.status !== 'READY'} onClick={() => void content(artifact, true)}>{text.download}</Button>
+                <Button variant="outline" disabled={notReady} onClick={() => void content(artifact)}>{text.preview}</Button>
+                <Button variant="outline" disabled={notReady} onClick={() => void content(artifact, true)}>{text.download}</Button>
+                {artifact.canManage && <>
+                  <Button variant="outline" disabled={notReady} onClick={() => void edit(artifact)}>{text.edit}</Button>
+                  <ConfirmButton label={text.remove} question={text.removeQuestion}
+                    onConfirm={() => void change((adapter) => privateApi(adapter, `artifacts/${artifact.id}`, undefined, 'DELETE'), { 409: text.conflict })} />
+                </>}
               </div>
             </li>;
           })}</ul>}
@@ -281,7 +315,7 @@ function PreviewDialog({ title, html, close, onClose }: { title: string; html: s
       <h2 id="preview-title" className="min-w-0 pl-1 text-xl font-semibold break-words">{title}</h2>
       <Button variant="outline" className="shrink-0" onClick={() => dialog.current?.close()}>{close}</Button>
     </div>
-    <iframe className="h-[70vh] w-full rounded-3xl bg-white" title={title} sandbox="" referrerPolicy="no-referrer"
+    <iframe className="h-[70vh] w-full rounded-3xl bg-white" title={title} sandbox="allow-scripts" referrerPolicy="no-referrer"
       srcDoc={`<!doctype html><meta http-equiv="Content-Security-Policy" content="${previewPolicy}">${html}`} />
   </dialog>;
 }

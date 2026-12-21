@@ -16,20 +16,50 @@ enum ArtifactStatus {
 }
 
 model Member {
-  id        String     @id @db.Uuid
-  username  String     @unique
+  id          String        @id @db.Uuid
+  username    String        @unique
+  assigned    Artifact[]    @relation("viewer")
+  artifacts   Artifact[]    @relation("owner")
+  ownedGroups Group[]
+  groups      GroupMember[]
+}
+
+model Group {
+  id        String        @id @db.Uuid
+  name      Bytes
+  ownerId   String        @db.Uuid
+  owner     Member        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  createdAt DateTime      @default(now())
+  members   GroupMember[]
   artifacts Artifact[]
 }
 
+model GroupMember {
+  groupId  String @db.Uuid
+  memberId String @db.Uuid
+  group    Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  member   Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, memberId])
+  @@index([memberId])
+}
+
 model Artifact {
-  id          String         @id @db.Uuid
-  metadata    Bytes
-  shared      Boolean
-  viewerId    String?        @db.Uuid
-  viewer      Member?        @relation(fields: [viewerId], references: [id], onDelete: Restrict)
-  status      ArtifactStatus @default(PENDING)
-  createdAt   DateTime       @default(now())
+  id        String         @id @db.Uuid
+  contentId String         @db.Uuid
+  metadata  Bytes
+  shared    Boolean
+  viewerId  String?        @db.Uuid
+  viewer    Member?        @relation("viewer", fields: [viewerId], references: [id], onDelete: Restrict)
+  ownerId   String?        @db.Uuid
+  owner     Member?        @relation("owner", fields: [ownerId], references: [id], onDelete: Restrict)
+  groupId   String?        @db.Uuid
+  group     Group?         @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  status    ArtifactStatus @default(PENDING)
+  createdAt DateTime       @default(now())
 
   @@index([viewerId, status])
   @@index([shared, status])
+  @@index([ownerId])
+  @@index([groupId, status])
 }

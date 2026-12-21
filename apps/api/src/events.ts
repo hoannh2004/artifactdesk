@@ -21,10 +21,8 @@ export class ArtifactEvents implements OnGatewayConnection {
     }
   }
 
-  changed(shared: boolean, viewerId?: string | null, failed = false) {
-    const rooms = ['admins'];
-    if (!failed && shared) rooms.push('members');
-    if (!failed && viewerId) rooms.push(viewerId);
-    this.server.to(rooms).emit('artifacts:changed');
+  /** Tells administrators and the given accounts to reload their lists. */
+  changed(memberIds: string[], everyone = false) {
+    this.server.to(everyone ? ['admins', 'members'] : ['admins', ...memberIds]).emit('artifacts:changed');
   }
 }

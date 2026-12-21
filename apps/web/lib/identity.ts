@@ -33,10 +33,11 @@ export function connectIdentity(locale: string) {
   return session;
 }
 
-export async function privateApi<T>(keycloak: Keycloak, path: string, body?: unknown): Promise<T> {
+export async function privateApi<T>(keycloak: Keycloak, path: string, body?: unknown,
+  method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   await keycloak.updateToken(30);
   const response = await fetch('/api/v1/' + path, {
-    method: body === undefined ? 'GET' : 'POST',
+    method,
     cache: 'no-store',
     headers: {
       Authorization: `Bearer ${keycloak.token}`,

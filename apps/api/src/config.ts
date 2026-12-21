@@ -7,7 +7,7 @@ function required(name: string): string {
 }
 
 const publicConfig = JSON.parse(readFileSync(new URL('../../../config.json', import.meta.url), 'utf8')) as {
-  vault: { bucket: string; region: string; maxArtifactBytes: number };
+  vault: { bucket: string; region: string; maxArtifactBytes: number; maxArtifactsPerMember: number };
 };
 
 const identity = JSON.parse(readFileSync(new URL('../../../infra/keycloak/identity.config.json', import.meta.url), 'utf8')) as {

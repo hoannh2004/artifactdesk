@@ -4,6 +4,7 @@
     "bucket": "artifactdesk",
     "region": "us-east-1",
     "maxArtifactBytes": 2097152,
+    "maxArtifactsPerMember": 200,
     "sessionLifetimeSeconds": 28800
   }
 }

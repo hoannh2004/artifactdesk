@@ -63,9 +63,11 @@ Với cổng Docker/K3s hoặc Amplify chạy trên tên miền riêng, đặt �
 
 ## <img src="brand/icons/add.svg" width="28" height="28" align="top" alt=""> Thêm artifact
 
-Trong cổng admin, nhập HTML bằng Monaco Editor hoặc tải tệp lên. Quản trị viên có thể giới hạn artifact cho một người dùng hoặc chia sẻ với mọi thành viên đã đăng nhập. Tài khoản xuất hiện trong danh sách sau lần đăng nhập đầu tiên.
+Mọi thành viên đều tạo được artifact. Mở **Kho riêng**, chọn **Tạo artifact**, rồi dán HTML hoặc mở tệp HTML (tối đa 2 MB). Artifact mới chỉ người tạo và quản trị viên xem được. Người tạo có thể sửa hoặc xóa bất cứ lúc nào.
 
-NestJS kiểm tra quyền ở từng lượt đọc và mã hóa nội dung trước khi ghi vào MinIO. Metadata trong PostgreSQL cũng được mã hóa. BullMQ kiểm tra dữ liệu đã lưu và Socket.IO cập nhật trạng thái. Bản xem trước riêng tư hiển thị HTML trong sandbox với JavaScript bị tắt.
+Để cả nhóm dùng chung một chỗ, chọn **Tạo nhóm** và thêm thành viên bằng tên đăng nhập. Người được thêm cần đăng nhập ít nhất một lần. Mọi thành viên xem và thêm được artifact của nhóm. Người tạo artifact và trưởng nhóm sửa hoặc xóa được. Khi nhóm bị xóa, artifact trở về riêng tư cho người tạo. Quản trị viên còn có thể chia sẻ với một người cụ thể hoặc với mọi thành viên.
+
+NestJS kiểm tra quyền ở từng lượt đọc và mã hóa nội dung trước khi ghi vào MinIO. Tên nhóm và metadata của artifact trong PostgreSQL cũng được mã hóa. BullMQ kiểm tra dữ liệu đã lưu và Socket.IO cập nhật trạng thái. Bản xem trước chạy JavaScript viết trong tệp, trong một khung cách ly không có mạng và không truy cập được trang ArtifactDesk.
 
 Để thêm artifact vào thư viện dành cho thành viên, dùng tệp HTML độc lập hoặc link HTTPS đến tài nguyên đã xuất bản. Viết tên, mô tả và danh mục bằng tiếng Việt hoặc tiếng Anh.
 

@@ -183,7 +183,6 @@ function homePage(lang) {
   const text = locales[lang];
   const cards = entries.map((entry) => localized(entry, lang));
   const categories = [...new Set(cards.map((entry) => entry.category))];
-  const guidePath = lang === 'en' ? '#add-an-artifact' : '/blob/main/README.vi.md#thêm-artifact';
 
   return page(lang, `${name} · ${text.title}`, text.description, `
   <main class="shell">
@@ -213,18 +212,8 @@ function homePage(lang) {
         ${cards.length ? `<button type="button" class="button" data-reset>${text.clear}</button>` : ''}
       </div>
     </section>
-  </main>
-  <dialog class="dialog" data-add-dialog aria-labelledby="add-title">
-    <form method="dialog"><button class="button close" aria-label="${text.close}">×</button></form>
-    <h2 id="add-title">${text.add}</h2>
-    <p>${text.addDescription}</p>
-    <blockquote data-prompt>${text.prompt}</blockquote>
-    <div class="dialog-actions">
-      <button class="button primary" type="button" data-copy-prompt>${text.copyPrompt}</button>
-      ${repository ? `<a class="button" href="${escape(repository + guidePath)}" target="_blank" rel="noopener noreferrer">${text.guide} ↗</a>` : ''}
-    </div>
-  </dialog>`, { path: '/gallery/', actions: `<a class="button" href="/${lang}/user">${text.account}</a>
-        <button type="button" class="button primary" data-open-add><span aria-hidden="true">+</span> ${text.add}</button>` });
+  </main>`, { path: '/gallery/', actions: `<a class="button" href="/${lang}/user">${text.account}</a>
+        <a class="button primary" href="/${lang}/user?create=1" data-open-add><span aria-hidden="true">+</span> ${text.add}</a>` });
 }
 
 function detail(entry, lang) {

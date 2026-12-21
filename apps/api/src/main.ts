@@ -5,7 +5,9 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Request, Response, NextFunction } from "express";
 import { collectDefaultMetrics, Histogram, register } from 'prom-client';
 import { AccessGuard } from './access.js';
+import { Database } from './database.js';
 import { ArtifactEvents } from './events.js';
+import { GroupController, GroupService } from './groups.js';
 import { GallerySessionController, VaultController, VaultService } from './vault.js';
 import { settings } from './config.js';
 
@@ -31,8 +33,8 @@ class InfrastructureController {
 }
 
 @Module({
-  controllers: [VaultController, GallerySessionController, InfrastructureController],
-  providers: [AccessGuard, VaultService, ArtifactEvents]
+  controllers: [VaultController, GroupController, GallerySessionController, InfrastructureController],
+  providers: [Database, AccessGuard, VaultService, GroupService, ArtifactEvents]
 })
 class AppModule {}
 

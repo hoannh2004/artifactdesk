@@ -3,7 +3,6 @@ const filters = [...document.querySelectorAll('[data-filter]')];
 const cards = [...document.querySelectorAll('[data-card]')];
 const count = document.querySelector('[data-count]');
 const empty = document.querySelector('[data-empty]');
-const dialog = document.querySelector('[data-add-dialog]');
 const toast = document.querySelector('[data-toast]');
 let category = '';
 let toastTimer;
@@ -65,7 +64,7 @@ if (search) {
     search.focus();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === '/' && !dialog.open && !event.ctrlKey && !event.metaKey &&
+    if (event.key === '/' && !event.ctrlKey && !event.metaKey &&
         !event.altKey && !event.target.matches('input, textarea, [contenteditable]')) {
       event.preventDefault();
       search.focus();
@@ -73,10 +72,6 @@ if (search) {
   });
 }
 
-document.querySelector('[data-open-add]')?.addEventListener('click', () => dialog.showModal());
-document.querySelector('[data-copy-prompt]')?.addEventListener('click', (event) => {
-  copy(document.querySelector('[data-prompt]').textContent, event.currentTarget);
-});
 document.querySelector('[data-copy-link]')?.addEventListener('click', (event) => {
   copy(new URL(window.location.pathname, window.location.origin).href, event.currentTarget);
 });
