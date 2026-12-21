@@ -4,6 +4,7 @@ import '../globals.css';
 
 export const metadata: Metadata = {
   title: 'ArtifactDesk',
+  icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
   robots: { index: false, follow: false }
 };
 

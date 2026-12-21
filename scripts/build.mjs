@@ -24,6 +24,7 @@ const externalPortal = process.env.GALLERY_PORTAL_ORIGIN ? new URL(process.env.G
 if (externalPortal && (externalPortal.protocol !== 'https:' || externalPortal.href !== externalPortal.origin + '/')) {
   throw new Error('GALLERY_PORTAL_ORIGIN must be an HTTPS origin.');
 }
+const wordmark = (await readFile(new URL('../site/wordmark.svg', import.meta.url), 'utf8')).trim();
 const entries = await readCatalog();
 const htmlEscape = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const escape = (value) => value.replace(/[&<>"']/g, (char) => htmlEscape[char]);
@@ -76,6 +77,9 @@ function page(lang, title, description, body, { path = '/', actions = '', portal
   ${unifiedPortal ? `<meta name="referrer" content="${analytics ? 'strict-origin' : 'no-referrer'}">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${analyticsScript}; style-src 'self'; img-src 'self'; connect-src ${escape(endpoint.origin)}${analyticsConnect}; base-uri 'none'; form-action 'none'">
   ${portalRoute || welcome ? `<script type="module" src="/portal.js"${analyticsData}></script>` : ''}` : ''}
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -83,7 +87,7 @@ function page(lang, title, description, body, { path = '/', actions = '', portal
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><span class="brand-mark" aria-hidden="true"></span>${escape(name)}</a>
+      <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><img class="brand-mark" src="/favicon.svg" width="30" height="30" alt="">${wordmark}</a>
       <div class="topbar-actions">
         <select class="theme-select" data-theme-select aria-label="${theme[0]}">
           <option value="system">${theme[1]}</option>
@@ -253,7 +257,7 @@ async function previewSource(entry, lang) {
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const asset of ['style.css', 'app.js', 'theme.js', 'library-hero.webp']) {
+for (const asset of ['style.css', 'app.js', 'theme.js', 'library-hero.webp', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
   await copyFile(new URL(`../site/${asset}`, import.meta.url), new URL(asset, output));
 }
 if (unifiedPortal) {

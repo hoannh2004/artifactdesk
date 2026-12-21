@@ -32,25 +32,9 @@ button { cursor: pointer; }
 
 .topbar { border-bottom: 1px solid var(--line); background: var(--surface); }
 .topbar-inner { min-height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.brand { display: inline-flex; gap: 11px; align-items: center; font-size: 19px; font-weight: 750; letter-spacing: -.04em; }
-.brand-mark {
-  position: relative;
-  width: 36px;
-  aspect-ratio: 1;
-  border-radius: 11px;
-  background: linear-gradient(145deg, #1389cf, #075d9b);
-  color: #fff;
-}
-.brand-mark::before, .brand-mark::after {
-  content: "";
-  position: absolute;
-  width: 11px;
-  height: 13px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-}
-.brand-mark::before { top: 9px; left: 9px; opacity: .65; }
-.brand-mark::after { top: 12px; left: 13px; background: #1681c4; }
+.brand { display: inline-flex; gap: 10px; align-items: center; }
+.brand-mark { display: block; }
+.wordmark { height: 17px; width: auto; }
 .button {
   display: inline-flex;
   justify-content: center;
@@ -471,8 +455,6 @@ h2 { margin: 0; font-size: 25px; letter-spacing: -.045em; }
 @media (max-width: 550px) {
   .shell { width: calc(100% - 30px); }
   .topbar-inner { min-height: 61px; }
-  .brand { font-size: 17px; }
-  .brand-mark { width: 36px; }
   .hero { margin-top: 23px; min-height: 215px; border-radius: 15px; }
   .hero h1 { font-size: clamp(31px, 9.2vw, 47px); }
   .hero p { font-size: 14px; }
