@@ -184,8 +184,9 @@ const mocks = {
 // Ba ô tính năng dùng được luôn: đăng nhập, đổi ngôn ngữ và đổi nền (theme.js nhận data-theme-option).
 const tileArt = {
   lock: ({ signIn }, lang, loginPath) => {
-    const art = `<span class="lock-dots">${'<i></i>'.repeat(8)}</span><span class="lock-enter">${signIn} <span aria-hidden="true">→</span></span>`;
-    return loginPath === null ? `<div class="lock-art" aria-hidden="true">${art}</div>` : `<a class="lock-art" href="${loginPath}">${art}</a>`;
+    const label = `${signIn} <span aria-hidden="true">→</span>`;
+    return `<div class="lock-art"><span class="lock-dots" aria-hidden="true">${'<i></i>'.repeat(8)}</span>${loginPath === null
+      ? `<span class="lock-enter" aria-hidden="true">${label}</span>` : `<a class="lock-enter" href="${loginPath}">${label}</a>`}</div>`;
   },
   type: (_, lang) => `<div class="type-art">${[['vi', '/', 'Tiếng Việt'], ['en', '/en/', 'English']].map(([code, path, label]) =>
     `<a href="${path}" lang="${code}" hreflang="${code}"${code === lang ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>`,
