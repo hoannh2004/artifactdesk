@@ -50,7 +50,7 @@ const previews = {
 function page(lang, title, description, body, path = '/', actions = '', portalRoute = '') {
   const text = locales[lang];
   const home = text.prefix + '/';
-  const theme = lang === 'vi' ? ['Giao diện', 'Theo hệ thống', 'Sáng', 'Tối'] : ['Appearance', 'System', 'Light', 'Dark'];
+  const theme = lang === 'vi' ? ['Giao diện', 'Hệ thống', 'Sáng', 'Tối'] : ['Appearance', 'System', 'Light', 'Dark'];
   const switches = Object.entries(locales).map(([code, locale]) =>
     `<a href="${portalRoute ? `/${code}/${portalRoute}/` : locale.prefix + path}" lang="${code}" hreflang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
   ).join('');
