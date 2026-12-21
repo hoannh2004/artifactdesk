@@ -62,10 +62,10 @@ function page(lang, title, description, body, path = '/', actions = '', portalRo
   <meta name="description" content="${escape(description)}">
   <meta property="og:title" content="${escape(title)}">
   <meta property="og:description" content="${escape(description)}">
-  <meta name="theme-color" content="#101117">
+  <meta name="theme-color" content="#f5faff">
   <title>${escape(title)}</title>
   ${unifiedPortal ? `<meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src ${escape(endpoint.origin)}; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ${escape(endpoint.origin)}; base-uri 'none'; form-action 'none'">
   ${portalRoute || path === '/' ? '<script type="module" src="/portal.js"></script>' : ''}` : ''}
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -73,7 +73,7 @@ function page(lang, title, description, body, path = '/', actions = '', portalRo
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><span class="brand-mark" aria-hidden="true">›<i></i></span>${escape(name)}</a>
+      <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><span class="brand-mark" aria-hidden="true"></span>${escape(name)}</a>
       <div class="topbar-actions">
         <nav class="languages" aria-label="${text.language}">${switches}</nav>
       ${actions}
@@ -114,27 +114,27 @@ function localized(entry, lang) {
 
 function welcomePage(lang) {
   const text = locales[lang];
-  const welcome = unifiedPortal ? (lang === 'vi' ? 'Chào mừng đến với ArtifactDesk' : 'Welcome to ArtifactDesk') : text.welcome;
-  const intro = unifiedPortal
-    ? lang === 'vi' ? 'Lưu liên kết đến tài liệu, slide, báo cáo và artifact trong thư viện cá nhân.'
-      : 'Save links to documents, slides, reports, and artifacts in your personal library.'
-    : text.intro;
+  const [lead, highlight, intro] = lang === 'vi'
+    ? ['Thư viện riêng', 'cho công việc.', 'Lưu và tìm lại liên kết đến tài liệu, slide, báo cáo và artifact.']
+    : ['Your personal', 'resource library.', 'Save and find links to documents, slides, reports, and artifacts.'];
   const portal = privatePortal || unifiedPortal ? '' : externalPortal?.origin;
   const loginPath = portal === undefined ? null : escape(`${portal}/${lang}/login${unifiedPortal ? '/' : ''}`);
   const actions = loginPath === null
     ? `<p class="welcome-access">${text.portalUnavailable}</p>`
     : `<div class="welcome-actions">
-        <a class="button primary" href="${loginPath}">${text.signIn}</a>
+        <a class="button primary" href="${loginPath}">${text.signIn}<span aria-hidden="true">→</span></a>
         <a class="button" href="${loginPath}?register=1">${text.register}</a>
       </div>`;
-  return page(lang, `${name} · ${unifiedPortal ? text.home : welcome}`, unifiedPortal ? intro : text.description, `
-  <main class="shell">
-    <section class="hero" aria-labelledby="welcome">
-      <div class="hero-art" aria-hidden="true"><i></i><i></i><i></i><i></i><div>›_</div></div>
+  return page(lang, `${name} · ${text.home}`, intro, `
+  <main class="shell welcome">
+    <section class="hero welcome-hero" aria-labelledby="welcome">
       <div class="hero-copy">
-        <h1 id="welcome">${welcome}</h1>
+        <h1 id="welcome">${lead} <em>${highlight}</em></h1>
         <p>${intro}</p>
         ${actions}
+      </div>
+      <div class="welcome-visual" aria-hidden="true">
+        <img src="/library-hero.webp" width="880" height="704" alt="" fetchpriority="high">
       </div>
     </section>
   </main>`);
@@ -144,9 +144,10 @@ function portalPage(lang, route) {
   const copy = portalText[lang];
   const title = route === 'login' ? copy.signIn : copy.library;
   return page(lang, `${title} · ${name}`, copy.description, `
-  <main class="shell portal">
+  <main class="shell portal portal--${route}">
+    ${route === 'login' ? `<div class="portal-visual" aria-hidden="true"><img src="/library-hero.webp" width="880" height="704" alt=""></div>` : ''}
     <section class="portal-panel" data-portal="${route}">
-      <p role="status">${copy.checking}</p>
+      <p class="portal-status" role="status">${copy.checking}</p>
     </section>
   </main>`, '/', '', route);
 }
@@ -237,7 +238,7 @@ async function previewSource(entry, lang) {
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const asset of ['style.css', 'app.js']) {
+for (const asset of ['style.css', 'app.js', 'library-hero.webp']) {
   await copyFile(new URL(`../site/${asset}`, import.meta.url), new URL(asset, output));
 }
 if (unifiedPortal) {

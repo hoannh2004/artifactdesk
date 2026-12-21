@@ -4,13 +4,13 @@ import { readFile } from 'node:fs/promises';
 const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
 const previewHeaders = Object.fromEntries(config.headers.find(({ source }) => source.includes('/previews/'))
   .headers.map(({ key, value }) => [key, value]));
-const mime = { html: 'text/html', css: 'text/css', js: 'text/javascript' };
+const mime = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp' };
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '127.0.0.1';
 const sessionCheck = process.env.GALLERY_API_ORIGIN
   ? new URL('/api/v1/gallery-session', process.env.GALLERY_API_ORIGIN)
   : null;
-const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/app.js']);
+const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/app.js', '/library-hero.webp']);
 if (process.env.GALLERY_PORTAL !== '1' && process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY) {
   publicFiles.add('/portal.js');
   for (const locale of ['vi', 'en']) {
@@ -66,7 +66,7 @@ createServer(async (req, res) => {
     const headers = /^\/(?:en\/)?previews\//.test(path) ? previewHeaders : {};
     res.writeHead(200, {
       ...headers,
-      'Content-Type': (mime[file.split('.').at(-1)] ?? 'application/octet-stream') + '; charset=utf-8'
+      'Content-Type': mime[file.split('.').at(-1)] ?? 'application/octet-stream'
     }).end(req.method === 'HEAD' ? undefined : body);
   } catch (error) {
     const status = error.code === 'ENOENT' || error.code === 'EISDIR' ? 404 : 500;

@@ -20,6 +20,7 @@ function Login() {
   const [error, setError] = useState(query.has('error') ? copy.verificationError : '');
   const [pending, setPending] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event) {
     event.preventDefault();
@@ -79,21 +80,32 @@ function Login() {
   }
 
   return <>
+    <nav className="auth-tabs" aria-label={copy.access}>
+      <a href={login} aria-current={register ? undefined : 'page'}>{copy.signIn}</a>
+      <a href={login + '?register=1'} aria-current={register ? 'page' : undefined}>{copy.signUp}</a>
+    </nav>
     <h1>{register ? copy.signUp : copy.signIn}</h1>
-    {register && <p>{copy.registerIntro}</p>}
-    <form method="post" onSubmit={submit}>
+    {register && <p className="auth-intro">{copy.registerIntro}</p>}
+    <form className="auth-form" method="post" onSubmit={submit} aria-busy={pending}>
       {register && <label>{copy.fullName}<input name="name" autoComplete="name" required maxLength={100} /></label>}
       <label>Email<input name="email" type="email" autoComplete="username" required maxLength={254} /></label>
-      <label>{copy.password}
-        <input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'}
-          required minLength={register ? 8 : undefined} maxLength={128} />
-      </label>
-      <button className="button primary" disabled={pending}>{register ? copy.signUp : copy.signIn}</button>
+      <div className="password-field">
+        <label htmlFor="password">{copy.password}</label>
+        <div className="password-input">
+          <input id="password" name="password" type={showPassword ? 'text' : 'password'}
+            autoComplete={register ? 'new-password' : 'current-password'} required
+            minLength={register ? 8 : undefined} maxLength={128} />
+          <button type="button" aria-controls="password" aria-label={showPassword ? copy.hidePasswordLabel : copy.showPasswordLabel}
+            onClick={() => setShowPassword((visible) => !visible)}>
+            {showPassword ? copy.hidePassword : copy.showPassword}
+          </button>
+        </div>
+      </div>
+      <button className="button primary" disabled={pending}>{register ? copy.signUp : copy.signIn}<span aria-hidden="true">→</span></button>
     </form>
-    {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
-    {unverifiedEmail && <button type="button" className="button" disabled={pending} onClick={resend}>{copy.resend}</button>}
-    <p><a href={register ? login : login + '?register=1'}>{register ? copy.signIn : copy.signUp}</a></p>
+    {notice && <p className="portal-status portal-notice" role="status">{notice}</p>}
+    {error && <p className="portal-status portal-error" role="alert">{error}</p>}
+    {unverifiedEmail && <button type="button" className="button auth-resend" disabled={pending} onClick={resend}>{copy.resend}</button>}
   </>;
 }
 
@@ -117,14 +129,11 @@ function Portal({ route }) {
     return () => { active = false; };
   }, [route]);
 
-  if (error) return <p role="alert">{copy.connectionError}</p>;
-  if (!ready) return <p role="status">{copy.checking}</p>;
+  if (error) return <p className="portal-status portal-error" role="alert">{copy.connectionError}</p>;
+  if (!ready) return <p className="portal-status" role="status">{copy.checking}</p>;
   if (route === 'login') return <Login />;
 
-  return <>
-    <h1>{copy.library}</h1>
-    <Resources backend={backend} copy={copy} onSignOut={() => window.location.replace(login)} />
-  </>;
+  return <Resources backend={backend} copy={copy} titleAs="h1" onSignOut={() => window.location.replace(login)} />;
 }
 
 const portal = document.querySelector('[data-portal]');

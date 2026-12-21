@@ -21,8 +21,11 @@ input { width: 100%; color: inherit; background: #101117; border: 1px solid #565
 button, .button { width: fit-content; border: 1px solid #cabeff; color: #211b3d; background: #cabeff; cursor: pointer; font-weight: 650; text-decoration: none; }
 button:disabled { opacity: .7; cursor: wait; }
 .secondary { color: inherit; background: #20212d; border-color: #56506a; }
-.actions, .heading { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
-.heading { justify-content: space-between; }
+.actions, .heading, .resource-heading, .resource-list-heading { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+.heading, .resource-heading, .resource-list-heading { justify-content: space-between; }
+.resource-rows { display: grid; gap: .6rem; padding: 0; list-style: none; }
+.resource-link-text { display: grid; }
+.resource-open { display: none; }
 a { color: #d9cfff; }
 [aria-current="page"] { font-weight: 750; }
 :focus-visible { outline: 2px solid #ddd2ff; outline-offset: 3px; }
