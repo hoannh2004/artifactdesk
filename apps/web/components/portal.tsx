@@ -36,6 +36,8 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
   const [groups, setGroups] = useState<Group[]>([]);
   const [view, setView] = useState('all');
   const [form, setForm] = useState<{ artifact?: Artifact; source?: string }>();
+  const unsaved = useRef(false);
+  const [formKey, setFormKey] = useState(0);
   const [namingGroup, setNamingGroup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ title: string; html: string }>();
@@ -136,7 +138,8 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
     setAlert('');
     try {
       await action(identity);
-      await refresh(identity);
+      // The change is saved by now, so a failed reload must not invite a second attempt.
+      await refresh(identity).catch(() => setAlert(text.refreshError));
       return true;
     } catch (error) {
       setAlert((error instanceof PrivateApiError && messages[error.status]) || text.error);
@@ -146,19 +149,33 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
     }
   }
 
+  /** Opens, replaces or closes the form, asking first if that would lose unsaved work. */
+  function showForm(next?: { artifact?: Artifact; source?: string }) {
+    if (form && unsaved.current && !window.confirm(text.discardQuestion)) return;
+    unsaved.current = false;
+    setFormKey((key) => key + 1);
+    setForm(next);
+  }
+
   async function save(draft: Draft) {
     const id = form?.artifact?.id;
     const saved = await change((adapter) => id
       ? privateApi(adapter, `artifacts/${id}`, draft, 'PUT')
-      : privateApi(adapter, 'artifacts', draft), { 400: text.tooLarge, 409: text.conflict, 413: text.tooLarge });
-    if (saved) setForm(undefined);
+      : privateApi(adapter, 'artifacts', draft), {
+        400: text.tooLarge, 403: text.audienceDenied, 409: id ? text.conflict : text.limit, 413: text.tooLarge
+      });
+    if (!saved) return;
+    unsaved.current = false;
+    setForm(undefined);
   }
 
   async function edit(artifact: Artifact) {
     if (!identity) return;
     try {
-      const { html } = await privateApi<{ html: string }>(identity, `artifacts/${artifact.id}/content`);
-      setForm({ artifact, source: html });
+      // Content that failed its check cannot be read, so the form starts empty and saving replaces it.
+      const source = artifact.status === 'FAILED' ? undefined
+        : (await privateApi<{ html: string }>(identity, `artifacts/${artifact.id}/content`)).html;
+      showForm({ artifact, source });
       window.scrollTo({ top: 0 });
     } catch {
       setAlert(text.error);
@@ -239,15 +256,12 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
       </Card>}
       {canUsePortal && <>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => { setForm({}); setNamingGroup(false); }}><span aria-hidden="true">+</span> {text.create}</Button>
-          <Button variant="outline" onClick={() => { setNamingGroup(true); setForm(undefined); }}><span aria-hidden="true">+</span> {text.createGroup}</Button>
+          <Button onClick={() => showForm({})}><span aria-hidden="true">+</span> {text.create}</Button>
+          <Button variant="outline" onClick={() => setNamingGroup(true)}><span aria-hidden="true">+</span> {text.createGroup}</Button>
           <Button asChild variant="outline"><a href={gallery}>{text.gallery}</a></Button>
           {admin && <Button asChild variant="outline"><a href={`/${locale}/user`}>{text.user}</a></Button>}
           {user?.admin && !admin && <Button asChild variant="outline"><a href={`/${locale}/admin`}>{text.access}</a></Button>}
         </div>
-        {form && <ArtifactForm key={form.artifact?.id ?? 'new'} text={text} artifact={form.artifact} source={form.source} groupId={group?.id}
-          groups={groups} members={members} admin={Boolean(user?.admin)} busy={busy} onSave={(draft) => void save(draft)}
-          onPreview={(name, html) => setPreview({ title: name, html })} onCancel={() => setForm(undefined)} onError={() => setAlert(text.error)} />}
         {namingGroup && <Card>
           <form onSubmit={createGroup} className="grid max-w-xl gap-2">
             <label htmlFor="group-name" className="text-sm font-semibold">{text.groupName}</label>
@@ -259,6 +273,10 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
             </div>
           </form>
         </Card>}
+        {form && <ArtifactForm key={formKey} text={text} artifact={form.artifact} source={form.source} groupId={group?.id}
+          groups={groups} members={members} admin={Boolean(user?.admin)} busy={busy}
+          onChange={() => { unsaved.current = true; }} onSave={(draft) => void save(draft)}
+          onPreview={(name, html) => setPreview({ title: name, html })} onCancel={() => showForm()} onError={() => setAlert(text.error)} />}
         <div role="group" aria-label={text.filter} className="flex flex-wrap gap-2">
           <button type="button" className={filter} aria-pressed={!group && view !== 'mine'} onClick={() => setView('all')}>{text.all}</button>
           <button type="button" className={filter} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>{text.mine}</button>
@@ -292,7 +310,7 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
                 <Button variant="outline" disabled={notReady} onClick={() => void content(artifact)}>{text.preview}</Button>
                 <Button variant="outline" disabled={notReady} onClick={() => void content(artifact, true)}>{text.download}</Button>
                 {artifact.canManage && <>
-                  <Button variant="outline" disabled={notReady} onClick={() => void edit(artifact)}>{text.edit}</Button>
+                  <Button variant="outline" disabled={artifact.status === 'PENDING'} onClick={() => void edit(artifact)}>{text.edit}</Button>
                   <ConfirmButton label={text.remove} question={text.removeQuestion}
                     onConfirm={() => void change((adapter) => privateApi(adapter, `artifacts/${artifact.id}`, undefined, 'DELETE'), { 409: text.conflict })} />
                 </>}

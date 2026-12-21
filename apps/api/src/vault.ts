@@ -15,8 +15,9 @@ import { seal, open, storeArtifact, readArtifact, removeArtifact } from './stora
 
 type Details = { title: string; description: string };
 type Audience = { shared: boolean; viewerId: string | null; groupId: string | null };
-type Upload = Details & Audience & { html: string };
+type Upload = Details & Audience & { html: string; /** The version an edit started from. */ version: string | null };
 type OwnedArtifact = Artifact & { owner: { username: string } | null; group: { ownerId: string } | null };
+type VerifyJob = { id: string; contentId: string };
 const queueName = 'verify-artifact';
 const secureCookie = settings.origin.startsWith('https:');
 const galleryCookie = secureCookie ? '__Host-gallery-session' : 'gallery-session';
@@ -36,6 +37,7 @@ const canManage = ({ ownerId, group }: OwnedArtifact, identity: Identity) =>
 
 const publicArtifact = (record: OwnedArtifact, identity: Identity) => ({
   id: record.id,
+  version: record.contentId,
   ...JSON.parse(open(record.metadata, metadataContext(record.id))) as Details,
   shared: record.shared,
   viewerId: record.viewerId,
@@ -66,15 +68,15 @@ const optionalId = (value: unknown) => value === null || (typeof value === 'stri
 class UploadPipe implements PipeTransform<unknown, Upload> {
   transform(value: unknown): Upload {
     if (!value || typeof value !== 'object') throw new BadRequestException();
-    const { title, description, html, shared, viewerId = null, groupId = null } = value as Partial<Upload>;
+    const { title, description, html, shared, viewerId = null, groupId = null, version = null } = value as Partial<Upload>;
     if (typeof title !== 'string' || !title.trim() || title.length > 160 ||
       typeof description !== 'string' || description.length > 800 ||
       typeof html !== 'string' || !html.trim() || Buffer.byteLength(html) > settings.vault.maxArtifactBytes ||
-      typeof shared !== 'boolean' || !optionalId(viewerId) || !optionalId(groupId) ||
+      typeof shared !== 'boolean' || !optionalId(viewerId) || !optionalId(groupId) || !optionalId(version) ||
       [shared, viewerId, groupId].filter(Boolean).length > 1) {
       throw new BadRequestException('Invalid artifact');
     }
-    return { title: title.trim(), description: description.trim(), html, shared, viewerId, groupId };
+    return { title: title.trim(), description: description.trim(), html, shared, viewerId, groupId, version };
   }
 }
 
@@ -82,10 +84,10 @@ class UploadPipe implements PipeTransform<unknown, Upload> {
 export class VaultService implements OnModuleInit, OnModuleDestroy {
   private readonly queueRedis = new Redis({ ...settings.redis, maxRetriesPerRequest: 1 });
   private readonly workerRedis = new Redis({ ...settings.redis, maxRetriesPerRequest: null });
-  private readonly queue = new Queue<{ id: string }>(queueName, {
+  private readonly queue = new Queue<VerifyJob>(queueName, {
     connection: this.queueRedis
   });
-  private worker?: Worker<{ id: string }>;
+  private worker?: Worker<VerifyJob>;
   private sweep?: NodeJS.Timeout;
 
   constructor(private readonly db: Database, private readonly events: ArtifactEvents) {}
@@ -93,20 +95,18 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
   async onModuleInit() {
     this.queue.on('error', () => console.error('Queue connection unavailable'));
     await this.queue.waitUntilReady();
-    this.worker = new Worker<{ id: string }>(queueName, async ({ data }) => {
-      const record = await this.db.artifact.findUnique({ where: { id: data.id } });
-      if (!record || record.status !== 'PENDING') return;
+    this.worker = new Worker<VerifyJob>(queueName, async ({ data }) => {
+      // An edit replaces the content and queues its own check, so a check only ever settles the content it was queued for.
+      const record = await this.db.artifact.findFirst({ where: { ...data, status: 'PENDING' } });
+      if (!record) return;
       await readArtifact(record.contentId);
-      // The artifact may be edited or deleted while its content is being checked.
-      const { count } = await this.db.artifact.updateMany({
-        where: { id: data.id, contentId: record.contentId }, data: { status: 'READY' }
-      });
+      const { count } = await this.db.artifact.updateMany({ where: { ...data, status: 'PENDING' }, data: { status: 'READY' } });
       if (count) await this.announce(record);
     }, { connection: this.workerRedis, concurrency: 2 });
     this.worker.on('error', () => console.error('Artifact verification worker unavailable'));
     this.worker.on('failed', (job) => {
       if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
-        this.fail(job.data.id).catch(() => console.error('Could not record failed artifact verification'));
+        this.fail(job.data).catch(() => console.error('Could not record failed artifact verification'));
       }
     });
     this.sweep = setInterval(() => {
@@ -121,9 +121,9 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
     await Promise.all([this.queueRedis.quit(), this.workerRedis.quit()]);
   }
 
-  private async fail(id: string) {
+  private async fail({ id, contentId }: VerifyJob) {
     const { count } = await this.db.artifact.updateMany({
-      where: { id, status: 'PENDING' }, data: { status: 'FAILED' }
+      where: { id, contentId, status: 'PENDING' }, data: { status: 'FAILED' }
     });
     if (!count) return;
     const record = await this.db.artifact.findUnique({ where: { id }, select: { ownerId: true } });
@@ -136,8 +136,8 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
     this.events.changed([viewerId, ownerId, ...members.map(({ memberId }) => memberId)].filter((id) => id !== null), shared);
   }
 
-  private async enqueue({ id, contentId }: Pick<Artifact, 'id' | 'contentId'>) {
-    await this.queue.add('verify', { id }, {
+  private async enqueue({ id, contentId }: VerifyJob) {
+    await this.queue.add('verify', { id, contentId }, {
       jobId: contentId, attempts: 3, backoff: { type: 'exponential', delay: 2000 },
       removeOnComplete: { age: 3600 }, removeOnFail: { age: 86400 }
     });
@@ -189,23 +189,23 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
     if (groupId && !(await this.db.group.findFirst({
       where: { id: groupId, ...(identity.admin ? {} : { members: { some: { memberId: identity.id } } }) }
     }))) {
-      throw new BadRequestException('Unknown group');
+      throw new ForbiddenException('Not in this group');
     }
   }
 
-  /** Stores the content first, then saves the record that points to it. */
-  private async save(html: string, write: (contentId: string) => Promise<OwnedArtifact>) {
+  /** Stores the content, then saves the record that points to it. */
+  private async save<T>(html: string, write: (contentId: string) => Promise<T>) {
     const contentId = randomUUID();
     await storeArtifact(contentId, html);
-    let record: OwnedArtifact;
     try {
-      record = await write(contentId);
+      return await write(contentId);
     } catch (error) {
-      await this.discard(contentId);
+      // The write may have been committed even though its answer was lost, so only remove content that nothing uses.
+      await this.db.artifact.count({ where: { contentId } })
+        .then((uses) => uses ? undefined : this.discard(contentId))
+        .catch(() => console.error('Could not check an unlisted encrypted object'));
       throw error;
     }
-    await this.enqueue(record).catch(() => console.error('Artifact is pending queue recovery'));
-    return record;
   }
 
   private async discard(contentId: string) {
@@ -219,7 +219,7 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
     return record;
   }
 
-  async publish({ html, title, description, ...audience }: Upload, identity: Identity) {
+  async publish({ html, title, description, version: _, ...audience }: Upload, identity: Identity) {
     await this.checkAudience(audience, identity);
     await this.db.remember(identity);
     if (!identity.admin && await this.db.artifact.count({ where: { ownerId: identity.id } }) >= settings.vault.maxArtifactsPerMember) {
@@ -230,24 +230,38 @@ export class VaultService implements OnModuleInit, OnModuleDestroy {
       data: { id, contentId, ownerId: identity.id, metadata: sealDetails(id, { title, description }), ...audience },
       include: withOwner
     }));
+    await this.enqueue(record).catch(() => console.error('Artifact is pending queue recovery'));
     return publicArtifact(record, identity);
   }
 
-  async update(id: string, { html, title, description, ...audience }: Upload, identity: Identity) {
+  async update(id: string, { html, title, description, version, ...audience }: Upload, identity: Identity) {
     const before = await this.findManaged(id, identity);
-    const sameAudience = before.shared === audience.shared && before.viewerId === audience.viewerId && before.groupId === audience.groupId;
-    if (!sameAudience) await this.checkAudience(audience, identity);
+    if (!version) throw new BadRequestException('Missing version');
+    if (before.contentId !== version) throw new ConflictException('The artifact changed meanwhile');
+
+    const { shared, viewerId, groupId } = audience;
+    const sameAudience = before.shared === shared && before.viewerId === viewerId && before.groupId === groupId;
+    // A group owner can take someone else's artifact out of the group, but not show it to other people.
+    if (!sameAudience && !identity.admin && before.ownerId !== identity.id && (shared || viewerId || groupId)) {
+      throw new ForbiddenException();
+    }
+    // An audience set by an administrator can stay, but someone who left the group can no longer change what it sees.
+    if (!sameAudience || groupId) await this.checkAudience(audience, identity);
+
     const record = await this.save(html, async (contentId) => {
-      // Refuse to overwrite an edit that was saved while this one was being stored.
-      const { count } = await this.db.artifact.updateMany({
-        where: { id, contentId: before.contentId },
-        data: { contentId, status: 'PENDING', metadata: sealDetails(id, { title, description }), ...audience }
+      // The current content stays in place until the new one has been read back and decrypted.
+      await readArtifact(contentId);
+      return this.db.$transaction(async (db) => {
+        const { count } = await db.artifact.updateMany({
+          where: { id, contentId: version },
+          data: { contentId, status: 'READY', metadata: sealDetails(id, { title, description }), ...audience }
+        });
+        if (!count) throw new ConflictException('The artifact changed meanwhile');
+        return db.artifact.findUniqueOrThrow({ where: { id }, include: withOwner });
       });
-      if (!count) throw new ConflictException('The artifact changed meanwhile');
-      return this.db.artifact.findUniqueOrThrow({ where: { id }, include: withOwner });
     });
-    await this.discard(before.contentId);
-    await this.announce(before);
+    await this.discard(version);
+    await Promise.all([this.announce(before), this.announce(record)]);
     return publicArtifact(record, identity);
   }
 

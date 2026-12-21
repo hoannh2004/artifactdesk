@@ -65,9 +65,9 @@ To measure the public welcome pages with Cloudflare Web Analytics, add the hostn
 
 Every member can create artifacts. Open the **Private vault**, choose **Create artifact**, then paste HTML or open an HTML file (up to 2 MB). Only the creator and administrators can see a new artifact. The creator can edit or delete it at any time.
 
-To keep a team's work in one place, choose **Create group** and add members by username. They need to have signed in at least once. Everyone in the group can see its artifacts and add new ones. An artifact's creator and the group owner can edit or delete it. When a group is deleted, its artifacts become private to their creators. Administrators can also share with one person or with all members.
+To keep a team's work in one place, choose **Create group** and add members by username. They need to have signed in at least once. Everyone in the group can see its artifacts and add new ones. An artifact's creator and the group owner can edit or delete it, but only the creator can share it elsewhere. Work stays in the group when its creator leaves. When a group is deleted, its artifacts become private to their creators. Administrators can also share with one person or with all members.
 
-The NestJS API authorizes each read and encrypts content before upload to MinIO. Group names and artifact metadata are encrypted in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Previews run the JavaScript written in the file, inside an isolated frame with no network and no access to the ArtifactDesk page.
+The NestJS API authorizes each read and encrypts content before upload to MinIO. Group names and artifact metadata are encrypted in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Previews run the JavaScript written in the file, inside an isolated frame that cannot load or open other sites and has no access to the ArtifactDesk page.
 
 For the authenticated gallery, add a standalone HTML file or an HTTPS link to a published resource. Write the title, description, and category in either Vietnamese or English.
 

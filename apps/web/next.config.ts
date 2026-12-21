@@ -14,7 +14,9 @@ const config: NextConfig = {
       headers: [
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'same-origin' },
-        { key: 'X-Frame-Options', value: 'SAMEORIGIN' }
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        // Keeps a previewed artifact from sending its frame to another site.
+        { key: 'Content-Security-Policy', value: "frame-src 'self'" }
       ]
     }];
   }

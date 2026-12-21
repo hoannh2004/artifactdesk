@@ -12,14 +12,14 @@ const HtmlEditor = dynamic(() => import('./html-editor').then((module) => module
 const field = 'grid content-start gap-2 text-sm font-semibold';
 const initialHtml = '<!doctype html>\n<html>\n<body>\n  <h1>Artifact</h1>\n</body>\n</html>';
 
-function selectionFor(artifact: Artifact, groups: Group[], admin: boolean) {
-  if (artifact.groupId) return groups.some(({ id }) => id === artifact.groupId) ? `group:${artifact.groupId}` : 'keep';
+function selectionFor(artifact: Artifact, admin: boolean) {
+  if (artifact.groupId) return `group:${artifact.groupId}`;
   if (!artifact.shared && !artifact.viewerId) return 'private';
   if (!admin) return 'keep';
   return artifact.shared ? 'everyone' : `member:${artifact.viewerId}`;
 }
 
-export function ArtifactForm({ text, artifact, source, groupId, groups, members, admin, busy, onSave, onPreview, onCancel, onError }: {
+export function ArtifactForm({ text, artifact, source, groupId, groups, members, admin, busy, onChange, onSave, onPreview, onCancel, onError }: {
   text: PrivateText;
   /** The artifact being edited. Leave it out to create one. */
   artifact?: Artifact;
@@ -29,6 +29,8 @@ export function ArtifactForm({ text, artifact, source, groupId, groups, members,
   members: Member[];
   admin: boolean;
   busy: boolean;
+  /** Called when there is something to lose by closing the form. */
+  onChange: () => void;
   onSave: (draft: Draft) => void;
   onPreview: (title: string, html: string) => void;
   onCancel: () => void;
@@ -36,7 +38,13 @@ export function ArtifactForm({ text, artifact, source, groupId, groups, members,
 }) {
   const [title, setTitle] = useState(artifact?.title ?? '');
   const [html, setHtml] = useState(source ?? initialHtml);
-  const [selection, setSelection] = useState(artifact ? selectionFor(artifact, groups, admin) : groupId ? `group:${groupId}` : 'private');
+  const [selection, setSelection] = useState(artifact ? selectionFor(artifact, admin) : groupId ? `group:${groupId}` : 'private');
+
+  // A group can be deleted, or the account removed from it, while the form is open.
+  const lostGroup = selection.startsWith('group:') && !groups.some(({ id }) => selection === `group:${id}`);
+  // A group owner can edit someone else's artifact, but only its creator decides who else sees it.
+  const ownsAudience = !artifact || artifact.mine || admin;
+  const groupChoices = ownsAudience ? groups : groups.filter(({ id }) => id === artifact.groupId);
 
   function audience(): Audience {
     if (selection === 'keep' && artifact) {
@@ -49,12 +57,17 @@ export function ArtifactForm({ text, artifact, source, groupId, groups, members,
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const description = String(new FormData(event.currentTarget).get('description'));
-    onSave({ title, description, html, ...audience() });
+    onSave({ title, description, html, version: artifact?.version, ...audience() });
+  }
+
+  function changeHtml(value: string) {
+    setHtml(value);
+    if (value !== (source ?? initialHtml)) onChange();
   }
 
   async function openFile(file: File) {
     try {
-      setHtml(await file.text());
+      changeHtml(await file.text());
       setTitle((current) => current || file.name.replace(/\.html?$/i, '').slice(0, 160));
     } catch {
       onError();
@@ -63,7 +76,7 @@ export function ArtifactForm({ text, artifact, source, groupId, groups, members,
 
   return <Card aria-labelledby="artifact-form-title">
     <h2 id="artifact-form-title" className="mb-6 text-2xl font-semibold">{artifact ? text.editArtifact : text.create}</h2>
-    <form onSubmit={submit} className="space-y-5">
+    <form onSubmit={submit} onInput={onChange} className="space-y-5">
       <div className="grid gap-5 sm:grid-cols-2">
         <label className={field}>{text.title}
           <Input name="title" maxLength={160} required autoFocus value={title} onChange={(event) => setTitle(event.target.value)} />
@@ -71,11 +84,13 @@ export function ArtifactForm({ text, artifact, source, groupId, groups, members,
         <label className={field}>{text.description}<Input name="description" maxLength={800} defaultValue={artifact?.description} /></label>
         <label className={field}>{text.audience}
           <span className="rounded-2xl border border-transparent bg-field pr-3 hover:border-line-strong">
-            <select className="min-h-[46px] w-full rounded-2xl bg-transparent pl-4 text-base font-normal" value={selection} onChange={(event) => setSelection(event.target.value)}>
-              {artifact && selectionFor(artifact, groups, admin) === 'keep' && <option value="keep">{text.keepAudience}</option>}
-              <option value="private">{text.privateAudience}</option>
-              {groups.length > 0 && <optgroup label={text.groups}>
-                {groups.map((group) => <option key={group.id} value={`group:${group.id}`}>{group.name}</option>)}
+            <select className="min-h-[46px] w-full rounded-2xl bg-transparent pl-4 text-base font-normal" required
+              value={lostGroup ? '' : selection} onChange={(event) => setSelection(event.target.value)}>
+              {lostGroup && <option value="" disabled>{text.chooseAudience}</option>}
+              {artifact && selectionFor(artifact, admin) === 'keep' && <option value="keep">{text.keepAudience}</option>}
+              <option value="private">{ownsAudience ? text.privateAudience : text.removeFromGroup}</option>
+              {groupChoices.length > 0 && <optgroup label={text.groups}>
+                {groupChoices.map((group) => <option key={group.id} value={`group:${group.id}`}>{group.name}</option>)}
               </optgroup>}
               {admin && <option value="everyone">{text.members}</option>}
               {admin && members.length > 0 && <optgroup label={text.assigned}>
@@ -94,7 +109,7 @@ export function ArtifactForm({ text, artifact, source, groupId, groups, members,
             }} />
         </label>
       </div>
-      <HtmlEditor label={text.html} value={html} edit={setHtml} />
+      <HtmlEditor label={text.html} value={html} edit={changeHtml} />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" className="min-h-12 px-6 text-base" disabled={busy}>{busy ? text.saving : text.save}</Button>
         <Button type="button" variant="outline" className="min-h-12" onClick={() => onPreview(title || text.preview, html)}>{text.preview}</Button>
