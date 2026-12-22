@@ -1,0 +1,102 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Lets GitHub Actions deploy the ArtifactDesk Amplify app without stored AWS keys
+
+Parameters:
+  Repository:
+    Type: String
+    # GitHub adds the owner and repository IDs, so a repository that later takes the name gets no access.
+    # Read it with: gh api repos/<owner>/<repo>/actions/oidc/customization/sub
+    Default: repo:hoannh2004@113993178/artifactdesk@1503209722
+    Description: Subject prefix of this repository in GitHub OIDC tokens
+  AppName:
+    Type: String
+    Default: artifactdesk
+
+Resources:
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  DevelopRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AppName}-github-develop
+      Description: GitHub Actions on the develop branch deploys the preview environment
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub ${Repository}:ref:refs/heads/develop
+      Policies:
+        - PolicyName: deploy-preview
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: amplifygen3:GetApp
+                Resource: !Sub arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}
+              - Effect: Allow
+                Action:
+                  - amplifygen3:CreateDeployment
+                  - amplifygen3:GetAlias
+                  - amplifygen3:GetDeployment
+                  - amplifygen3:GetEnvironment
+                  - amplifygen3:ListAliases
+                Resource:
+                  - !Sub arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/preview
+                  - !Sub arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/preview/*
+              - Effect: Allow
+                Action: amplifygen3:CreateSourceUpload # supports no resource-level limit
+                Resource: "*"
+
+  ProductionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AppName}-github-production
+      Description: GitHub Actions on the main branch deploys the production environment
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Federated: !Ref GitHub }
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub ${Repository}:ref:refs/heads/main
+      Policies:
+        - PolicyName: deploy-production
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: amplifygen3:GetApp
+                Resource: !Sub arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}
+              - Effect: Allow
+                Action:
+                  - amplifygen3:CreateDeployment
+                  - amplifygen3:GetAlias
+                  - amplifygen3:GetDeployment
+                  - amplifygen3:GetEnvironment
+                  - amplifygen3:ListAliases
+                Resource:
+                  - !Sub arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/production
+                  - !Sub arn:${AWS::Partition}:amplifygen3:${AWS::Region}:${AWS::AccountId}:app/${AppName}/environment/production/*
+              - Effect: Allow
+                Action: amplifygen3:CreateSourceUpload
+                Resource: "*"
+
+Outputs:
+  DevelopRoleArn:
+    Value: !GetAtt DevelopRole.Arn
+  ProductionRoleArn:
+    Value: !GetAtt ProductionRole.Arn

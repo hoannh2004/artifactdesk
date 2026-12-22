@@ -65,6 +65,14 @@ To measure the public welcome pages with Cloudflare Web Analytics, add the hostn
 2. In the matching Amplify environment, set `TURNSTILE_SIGNUP_ORIGIN` to the exact Vercel registration origin and store `TURNSTILE_SECRET` as a server-side secret. Deploy the Amplify app with that origin in `trustedOrigins`. The preview and production configs allow `dev.artifactdesk.space` and `artifactdesk.space` and disable direct email-and-password sign-ups. Apply the same `emailAndPassword.disableSignUp` setting before enabling another environment. [Amplify auth configuration](https://docs.aws.amazon.com/amplify/latest/userguide/backend-auth-config.html)
 3. In the matching Vercel project, set `GALLERY_TURNSTILE_SITE_KEY` to the public sitekey and `GALLERY_PORTAL_ORIGIN` to the Amplify **hosting** origin that serves `/api/signup`. If the Vercel project has multiple domains, set `GALLERY_TURNSTILE_SIGNUP_ORIGIN` to the same registration origin configured in Amplify. Registration links opened on other domains then redirect there. Redeploy Vercel, then check registration, email verification and sign-in.
 
+The sign-in and registration forms need `/api/signin` and `/api/signup`, so Amplify always goes before the website. CD does this on every push: it deploys Amplify (`develop` to preview, `main` to production, migrations included), checks both routes, and only then deploys Vercel. If Amplify fails, the website keeps its current version. GitHub signs in to AWS with OIDC through the two roles in [`infra/aws/github-deploy.yml`](infra/aws/github-deploy.yml), whose ARNs are the repository variables `AWS_ROLE_DEVELOP` and `AWS_ROLE_PRODUCTION`.
+
+When you deploy by hand, keep the same order and check the routes first:
+
+```sh
+node scripts/check-turnstile-routes.mjs https://<amplify-hosting-origin> https://<registration-origin>
+```
+
 The same widget guards the sign-in form, and `/api/signin` checks its token. Amplify has no CAPTCHA setting for sign-in, so this stops bots that use the form but not requests sent straight to the backend. For stronger protection, each member can turn on two-factor authentication (authenticator app and backup codes) under **Security** in the library.
 
 <a id="add-an-artifact"></a>
@@ -77,7 +85,7 @@ To keep a team's work in one place, choose **Create group** and add members by u
 
 The NestJS API authorizes each read and encrypts content before upload to MinIO. Group names and artifact metadata are encrypted in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Previews run the JavaScript written in the file, inside an isolated frame that cannot load or open other sites and has no access to the ArtifactDesk page.
 
-On the Amplify site, open **My library** and choose **Artifacts**. Artifacts and groups follow the same rules, except that members are added by the email of a verified account. Each account can create up to 200 artifacts. PostgreSQL row-level security policies decide who can see and change what. Previews run in the `/sandbox/` page, under its own security policy in `vercel.json`. Unlike the Docker vault, this version does not encrypt content. Apply the migrations in `apps/amplify-preview/migrations` with `aws amplifygen3 deploy` before deploying the website.
+On the Amplify site, open **My library** and choose **Artifacts**. Artifacts and groups follow the same rules, except that members are added by the email of a verified account. Each account can create up to 200 artifacts. PostgreSQL row-level security policies decide who can see and change what. Previews run in the `/sandbox/` page, under its own security policy in `vercel.json`. Unlike the Docker vault, this version does not encrypt content. CD applies the migrations in `apps/amplify-preview/migrations` before it deploys the website.
 
 For the authenticated gallery, add a standalone HTML file or an HTTPS link to a published resource. Write the title, description, and category in either Vietnamese or English.
 
@@ -98,4 +106,4 @@ To add an English translation to a Vietnamese entry, use `--title-en`, `--descri
 | `develop` | Development |
 | `main` | Production |
 
-`ci.yml` tests builds and calls `cd.yml` on pushes to the two release branches. CD uses short-lived, project-scoped OIDC credentials for Vercel and publishes Gallery, API and Web container images to GHCR. Deployment addresses are kept in local environment configuration. Use [the K3s chart](infra/k3s/README.md) to deploy those images into a cluster with persistent services.
+`ci.yml` tests builds and calls `cd.yml` on pushes to the two release branches. CD deploys Amplify, then Vercel, with short-lived OIDC credentials limited to this project, and publishes Gallery, API and Web container images to GHCR. Deployment addresses are kept in local environment configuration. Use [the K3s chart](infra/k3s/README.md) to deploy those images into a cluster with persistent services.

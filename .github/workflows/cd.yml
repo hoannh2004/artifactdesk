@@ -9,7 +9,53 @@ on:
         required: true
 
 jobs:
+  # The website calls routes and settings that live in Amplify, so Amplify goes first and has to work.
+  amplify:
+    name: Deploy Amplify for ${{ github.ref_name == 'main' && 'production' || 'develop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AMPLIFY_ENV: ${{ github.ref_name == 'main' && 'production' || 'preview' }}
+      WEBSITE_ORIGIN: ${{ github.ref_name == 'main' && 'https://artifactdesk.space' || 'https://dev.artifactdesk.space' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Install AWS CLI
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --output awscliv2.zip https://awscli.amazonaws.com/awscli-exe-linux-x86_64-2.44.5.zip
+          unzip -q awscliv2.zip
+          sudo ./aws/install --update
+          aws --version
+      - name: Authenticate AWS with OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ github.ref_name == 'main' && vars.AWS_ROLE_PRODUCTION || vars.AWS_ROLE_DEVELOP }}
+          aws-region: us-east-2
+          mask-aws-account-id: true
+      - name: Deploy and verify Amplify
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/amplify-deployment.log"
+          if ! (cd apps/amplify-preview && aws amplifygen3 deploy --env "$AMPLIFY_ENV" --app artifactdesk --no-cli-pager) > "$log" 2>&1; then
+            tail -n 20 "$log" | sed -E 's/[0-9]{12}/***/g'
+            echo "::error::Amplify deployment failed. The website keeps its current version."
+            exit 1
+          fi
+          host="$(sed -nE 's/^ *Visit: +(https:[^ ]+).*/\1/p' "$log" | head -n 1)"
+          test -n "$host"
+          node scripts/check-turnstile-routes.mjs "$host" "$WEBSITE_ORIGIN"
+          printf '### Amplify %s verified\n' "$AMPLIFY_ENV" >> "$GITHUB_STEP_SUMMARY"
   deploy:
+    needs: amplify
     name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'develop' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20

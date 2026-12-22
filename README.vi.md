@@ -65,6 +65,14 @@ Với cổng Docker/K3s hoặc Amplify chạy trên tên miền riêng, đặt �
 2. Trong môi trường Amplify tương ứng, đặt `TURNSTILE_SIGNUP_ORIGIN` thành đúng origin Vercel của trang đăng ký và lưu `TURNSTILE_SECRET` dưới dạng bí mật phía máy chủ. Triển khai Amplify với origin đó trong `trustedOrigins`. Cấu hình preview và production đã cho phép `dev.artifactdesk.space` và `artifactdesk.space`, và tắt đăng ký trực tiếp bằng email và mật khẩu. Đặt `emailAndPassword.disableSignUp` tương tự trước khi bật ở môi trường khác. [Cấu hình xác thực Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/backend-auth-config.html)
 3. Trong dự án Vercel tương ứng, đặt `GALLERY_TURNSTILE_SITE_KEY` thành khóa công khai của widget và `GALLERY_PORTAL_ORIGIN` thành origin **hosting** Amplify phục vụ `/api/signup`. Nếu dự án Vercel có nhiều tên miền, đặt `GALLERY_TURNSTILE_SIGNUP_ORIGIN` thành cùng origin đăng ký đã cấu hình trên Amplify để chuyển các liên kết đăng ký về đó. Triển khai lại Vercel, rồi kiểm tra đăng ký, xác minh email và đăng nhập.
 
+Form đăng nhập và đăng ký cần `/api/signin` và `/api/signup`, nên Amplify luôn được triển khai trước website. CD tự làm việc này ở mỗi lần push: triển khai Amplify (`develop` lên preview, `main` lên production, gồm cả migration), kiểm tra hai route, rồi mới triển khai Vercel. Nếu Amplify lỗi, website giữ phiên bản hiện tại. GitHub đăng nhập AWS bằng OIDC qua hai role trong [`infra/aws/github-deploy.yml`](infra/aws/github-deploy.yml); ARN của chúng nằm ở biến repository `AWS_ROLE_DEVELOP` và `AWS_ROLE_PRODUCTION`.
+
+Khi triển khai bằng tay, giữ đúng thứ tự đó và kiểm tra route trước:
+
+```sh
+node scripts/check-turnstile-routes.mjs https://<origin-hosting-amplify> https://<origin-đăng-ký>
+```
+
 Form đăng nhập dùng cùng widget, và `/api/signin` kiểm tra token của widget. Amplify không có thiết lập CAPTCHA cho đăng nhập, nên cách này chặn bot dùng form nhưng không chặn yêu cầu gửi thẳng tới backend. Để an toàn hơn, mỗi thành viên có thể bật xác thực hai lớp (app xác thực và mã dự phòng) ở nút **Bảo mật** trong thư viện.
 
 <a id="thêm-artifact"></a>
@@ -77,7 +85,7 @@ Mọi thành viên đều tạo được artifact. Mở **Kho riêng**, chọn *
 
 NestJS kiểm tra quyền ở từng lượt đọc và mã hóa nội dung trước khi ghi vào MinIO. Tên nhóm và metadata của artifact trong PostgreSQL cũng được mã hóa. BullMQ kiểm tra dữ liệu đã lưu và Socket.IO cập nhật trạng thái. Bản xem trước chạy JavaScript viết trong tệp, trong một khung cách ly không tải hay mở được trang web khác và không truy cập được trang ArtifactDesk.
 
-Trên trang dùng Amplify, mở **Thư viện của tôi** rồi chọn **Artifact**. Tạo artifact và nhóm theo cùng luật như trên, nhưng thêm thành viên bằng email của tài khoản đã xác minh. Mỗi tài khoản tạo tối đa 200 artifact. Quyền xem và sửa do chính sách hàng (RLS) của PostgreSQL kiểm tra. Bản xem trước chạy trong trang `/sandbox/`, với chính sách bảo mật riêng trong `vercel.json`. Bản này chưa mã hóa nội dung như bản Docker. Chạy migration trong `apps/amplify-preview/migrations` bằng `aws amplifygen3 deploy` trước khi triển khai trang web.
+Trên trang dùng Amplify, mở **Thư viện của tôi** rồi chọn **Artifact**. Tạo artifact và nhóm theo cùng luật như trên, nhưng thêm thành viên bằng email của tài khoản đã xác minh. Mỗi tài khoản tạo tối đa 200 artifact. Quyền xem và sửa do chính sách hàng (RLS) của PostgreSQL kiểm tra. Bản xem trước chạy trong trang `/sandbox/`, với chính sách bảo mật riêng trong `vercel.json`. Bản này chưa mã hóa nội dung như bản Docker. CD chạy migration trong `apps/amplify-preview/migrations` trước khi triển khai trang web.
 
 Để thêm artifact vào thư viện dành cho thành viên, dùng tệp HTML độc lập hoặc link HTTPS đến tài nguyên đã xuất bản. Viết tên, mô tả và danh mục bằng tiếng Việt hoặc tiếng Anh.
 
@@ -98,4 +106,4 @@ Dùng đồng thời `--title-en`, `--description-en` và `--category-en` nếu 
 | `develop` | Phát triển |
 | `main` | Production |
 
-`ci.yml` build và kiểm thử. Khi push lên hai nhánh trên, CI gọi `cd.yml` để deploy Vercel qua OIDC và xuất bản các image Gallery, API và Web trên GHCR. Địa chỉ triển khai được giữ trong cấu hình môi trường cục bộ. [Chart K3s](infra/k3s/README.md) dùng các image này cùng hạ tầng lưu trữ của cụm.
+`ci.yml` build và kiểm thử. Khi push lên hai nhánh trên, CI gọi `cd.yml` để deploy Amplify rồi Vercel qua OIDC và xuất bản các image Gallery, API và Web trên GHCR. Địa chỉ triển khai được giữ trong cấu hình môi trường cục bộ. [Chart K3s](infra/k3s/README.md) dùng các image này cùng hạ tầng lưu trữ của cụm.
