@@ -42,6 +42,19 @@ const htmlEscape = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'":
 const escape = (value) => value.replace(/[&<>"']/g, (char) => htmlEscape[char]);
 const artifactPath = (entry) => `/a/${entry.slug}/`;
 const previewPath = (entry) => `/previews/${entry.slug}/`;
+// Runs one artifact's HTML, sent by the library, under the sandbox policy vercel.json gives /sandbox/.
+const sandboxPage = `<!doctype html>
+<meta charset="utf-8">
+<script>
+addEventListener('message', function show(event) {
+  if (event.source !== parent || typeof event.data !== 'string') return;
+  removeEventListener('message', show);
+  document.open();
+  document.write(event.data);
+  document.close();
+});
+</script>
+`;
 
 function isPublishableKey(key) {
   if (!key) return false;
@@ -83,7 +96,8 @@ function page(lang, title, description, body, { path = '/', nav = '', actions = 
   const turnstile = portalRoute === 'login' && turnstileSiteKey;
   const turnstileOrigin = turnstile ? ' https://challenges.cloudflare.com' : '';
   const signupOrigin = turnstile ? ' ' + escape(externalPortal.origin) : '';
-  const turnstileFrame = turnstile ? "; frame-src https://challenges.cloudflare.com" : '';
+  // The library previews artifacts in /sandbox/, which keeps them out of this page's origin.
+  const frameSources = turnstile ? "; frame-src https://challenges.cloudflare.com" : portalRoute === 'library' ? "; frame-src 'self'" : '';
   const switches = Object.entries(locales).map(([code, locale]) =>
     `<a href="${portalRoute ? `/${code}/${portalRoute}/` : locale.prefix + path}" lang="${code}" hreflang="${code}"${lang === code ? ' aria-current="page"' : ''}>${code.toUpperCase()}</a>`
   ).join('');
@@ -99,7 +113,7 @@ function page(lang, title, description, body, { path = '/', nav = '', actions = 
   <meta name="theme-color" content="#f6f6f6">
   <title>${escape(title)}</title>
   ${unifiedPortal ? `<meta name="referrer" content="${analytics ? 'strict-origin' : 'no-referrer'}">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${analyticsScript}${turnstileOrigin}; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${escape(endpoint.origin)}${analyticsConnect}${signupOrigin}${turnstileOrigin}${turnstileFrame}; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'${analyticsScript}${turnstileOrigin}; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ${escape(endpoint.origin)}${analyticsConnect}${signupOrigin}${turnstileOrigin}${frameSources}; base-uri 'none'; form-action 'none'">
   ${portalRoute || welcome ? `<script type="module" src="/portal.js"${analyticsData}></script>` : ''}` : ''}
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -269,6 +283,8 @@ for (const asset of ['style.css', 'app.js', 'home.js', 'theme.js', 'favicon.svg'
 }
 for (const folder of ['fonts/', 'flags/']) await cp(new URL('../site/' + folder, import.meta.url), new URL(folder, output), { recursive: true });
 if (unifiedPortal) {
+  await mkdir(new URL('sandbox/', output), { recursive: true });
+  await writeFile(new URL('sandbox/index.html', output), sandboxPage);
   const { buildPortal } = await import('../apps/amplify-preview/portal/build.mjs');
   await buildPortal(output, endpoint.origin, publishableKey, {
     turnstileSiteKey, signupUrl, canonicalSignupOrigin: canonicalSignupOrigin?.origin ?? ''

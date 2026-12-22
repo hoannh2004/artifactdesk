@@ -30,7 +30,7 @@
 </tr>
 </table>
 
-ArtifactDesk là thư viện cho tài liệu, slide, báo cáo và artifact tương tác. Vercel chạy trang web song ngữ. Amplify quản lý tài khoản, xác minh email và lưu liên kết riêng của từng tài khoản trong PostgreSQL. Docker cung cấp kho riêng dùng Keycloak với cổng quản trị và cổng thành viên.
+ArtifactDesk là thư viện cho tài liệu, slide, báo cáo và artifact tương tác. Vercel chạy trang web song ngữ. Amplify quản lý tài khoản, xác minh email, liên kết riêng, artifact HTML và nhóm của từng tài khoản trong PostgreSQL. Docker cung cấp kho riêng dùng Keycloak với cổng quản trị và cổng thành viên.
 
 Dự án hướng đến việc cho phép các AI agent tải lên và tải xuống qua MCP theo quyền của từng nhóm lab.
 
@@ -74,6 +74,8 @@ Mọi thành viên đều tạo được artifact. Mở **Kho riêng**, chọn *
 Để cả nhóm dùng chung một chỗ, chọn **Tạo nhóm** và thêm thành viên bằng tên đăng nhập. Người được thêm cần đăng nhập ít nhất một lần. Mọi thành viên xem và thêm được artifact của nhóm. Người tạo artifact và trưởng nhóm sửa hoặc xóa được, nhưng chỉ người tạo mới chia sẻ được sang nơi khác. Khi người tạo rời nhóm, artifact vẫn ở lại nhóm. Khi nhóm bị xóa, artifact trở về riêng tư cho người tạo. Quản trị viên còn có thể chia sẻ với một người cụ thể hoặc với mọi thành viên.
 
 NestJS kiểm tra quyền ở từng lượt đọc và mã hóa nội dung trước khi ghi vào MinIO. Tên nhóm và metadata của artifact trong PostgreSQL cũng được mã hóa. BullMQ kiểm tra dữ liệu đã lưu và Socket.IO cập nhật trạng thái. Bản xem trước chạy JavaScript viết trong tệp, trong một khung cách ly không tải hay mở được trang web khác và không truy cập được trang ArtifactDesk.
+
+Trên trang dùng Amplify, mở **Thư viện của tôi** rồi chọn **Artifact**. Tạo artifact và nhóm theo cùng luật như trên, nhưng thêm thành viên bằng email của tài khoản đã xác minh. Mỗi tài khoản tạo tối đa 200 artifact. Quyền xem và sửa do chính sách hàng (RLS) của PostgreSQL kiểm tra. Bản xem trước chạy trong trang `/sandbox/`, với chính sách bảo mật riêng trong `vercel.json`. Bản này chưa mã hóa nội dung như bản Docker. Chạy migration trong `apps/amplify-preview/migrations` bằng `aws amplifygen3 deploy` trước khi triển khai trang web.
 
 Để thêm artifact vào thư viện dành cho thành viên, dùng tệp HTML độc lập hoặc link HTTPS đến tài nguyên đã xuất bản. Viết tên, mô tả và danh mục bằng tiếng Việt hoặc tiếng Anh.
 

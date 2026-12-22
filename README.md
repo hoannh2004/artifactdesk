@@ -30,7 +30,7 @@
 </tr>
 </table>
 
-ArtifactDesk is a library for documents, slides, reports, and interactive artifacts. Vercel hosts the bilingual site. Amplify manages accounts, email verification, and each account's saved links in PostgreSQL. The Docker stack provides a private vault with Keycloak and separate portals for administrators and members.
+ArtifactDesk is a library for documents, slides, reports, and interactive artifacts. Vercel hosts the bilingual site. Amplify manages accounts, email verification, and each account's saved links, HTML artifacts, and groups in PostgreSQL. The Docker stack provides a private vault with Keycloak and separate portals for administrators and members.
 
 The project roadmap includes MCP uploads and downloads for AI agents, with access scoped to each lab group.
 
@@ -74,6 +74,8 @@ Every member can create artifacts. Open the **Private vault**, choose **Create a
 To keep a team's work in one place, choose **Create group** and add members by username. They need to have signed in at least once. Everyone in the group can see its artifacts and add new ones. An artifact's creator and the group owner can edit or delete it, but only the creator can share it elsewhere. Work stays in the group when its creator leaves. When a group is deleted, its artifacts become private to their creators. Administrators can also share with one person or with all members.
 
 The NestJS API authorizes each read and encrypts content before upload to MinIO. Group names and artifact metadata are encrypted in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Previews run the JavaScript written in the file, inside an isolated frame that cannot load or open other sites and has no access to the ArtifactDesk page.
+
+On the Amplify site, open **My library** and choose **Artifacts**. Artifacts and groups follow the same rules, except that members are added by the email of a verified account. Each account can create up to 200 artifacts. PostgreSQL row-level security policies decide who can see and change what. Previews run in the `/sandbox/` page, under its own security policy in `vercel.json`. Unlike the Docker vault, this version does not encrypt content. Apply the migrations in `apps/amplify-preview/migrations` with `aws amplifygen3 deploy` before deploying the website.
 
 For the authenticated gallery, add a standalone HTML file or an HTTPS link to a published resource. Write the title, description, and category in either Vietnamese or English.
 

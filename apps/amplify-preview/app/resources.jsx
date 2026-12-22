@@ -13,6 +13,27 @@ const categoryIcons = {
   other: <path d="M70 30h150v150h-38V95L57 220l-27-27L155 68H70z" />
 };
 
+export function searchText(value) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
+}
+
+export function SignOutButton({ backend, copy, onSignOut, onError }) {
+  const [signingOut, setSigningOut] = useState(false);
+  async function signOut() {
+    setSigningOut(true);
+    onError('');
+    try {
+      const { error } = await backend.auth.signOut();
+      if (error) throw error;
+      onSignOut();
+    } catch {
+      onError(copy.signOutError);
+      setSigningOut(false);
+    }
+  }
+  return <button type="button" className="button" disabled={signingOut} onClick={signOut}>{copy.signOut}</button>;
+}
+
 export function TypeIcon({ type }) {
   return <svg className="shape" data-type={type} viewBox="0 0 250 250" aria-hidden="true">{categoryIcons[type]}</svg>;
 }
@@ -35,18 +56,14 @@ function resourceType(url) {
   return 'other';
 }
 
-function searchText(value) {
-  return value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
-}
-
-export default function Resources({ backend, copy, onSignOut, titleAs: Title = 'h2' }) {
+/** `tools` sits in the heading, before the sign-out button. */
+export default function Resources({ backend, copy, onSignOut, titleAs: Title = 'h2', tools = null }) {
   const SectionTitle = Title === 'h1' ? 'h2' : 'h3';
   const [resources, setResources] = useState(null);
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('all');
   const [view, setView] = useState('grid');
-  const [signingOut, setSigningOut] = useState(false);
   async function readResources() {
     const { data, error } = await backend.from('saved_resources').select('id, title, url').order('id', { ascending: false });
     if (error) throw error;
@@ -62,19 +79,6 @@ export default function Resources({ backend, copy, onSignOut, titleAs: Title = '
     return () => { active = false; };
   }, [backend, copy.loadError]);
 
-  async function signOut() {
-    setSigningOut(true);
-    setMessage('');
-    try {
-      const { error } = await backend.auth.signOut();
-      if (error) throw error;
-      onSignOut();
-    } catch {
-      setMessage(copy.signOutError);
-      setSigningOut(false);
-    }
-  }
-
   const query = searchText(search.trim());
   const typed = (resources ?? []).map((resource) => ({ ...resource, type: resourceType(resource.url) }));
   const countOf = (type) => type === 'all' ? typed.length : typed.filter((resource) => resource.type === type).length;
@@ -85,7 +89,8 @@ export default function Resources({ backend, copy, onSignOut, titleAs: Title = '
   return <>
     <div className="resource-heading">
       <Title>{Title === 'h1' ? copy.library : copy.resources}</Title>
-      <button type="button" className="button" disabled={signingOut} onClick={signOut}>{copy.signOut}</button>
+      {tools}
+      <SignOutButton backend={backend} copy={copy} onSignOut={onSignOut} onError={setMessage} />
     </div>
     {message && <p className="portal-status portal-error" role="alert">{message}</p>}
     <div className="library-workspace">

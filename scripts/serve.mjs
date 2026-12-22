@@ -3,8 +3,10 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
-const previewHeaders = Object.fromEntries(config.headers.find(({ source }) => source.includes('/previews/'))
+const headersFor = (path) => Object.fromEntries(config.headers.find(({ source }) => source === path)
   .headers.map(({ key, value }) => [key, value]));
+const previewHeaders = headersFor('/:locale(en)?/previews/(.*)');
+const sandboxHeaders = headersFor('/sandbox/');
 const mime = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', webp: 'image/webp', woff2: 'font/woff2', svg: 'image/svg+xml', ico: 'image/x-icon', png: 'image/png' };
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '127.0.0.1';
@@ -16,6 +18,7 @@ const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/
   ...['latin-400', 'latin-600', 'vietnamese-400', 'vietnamese-600'].map((font) => `/fonts/be-vietnam-pro-${font}.woff2`)]);
 if (process.env.GALLERY_PORTAL !== '1' && process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY) {
   publicFiles.add('/portal.js');
+  publicFiles.add('/sandbox/index.html');
   for (const locale of ['vi', 'en']) {
     for (const route of ['login', 'library']) publicFiles.add(`/${locale}/${route}/index.html`);
   }
@@ -66,7 +69,7 @@ createServer(async (req, res) => {
       }
     }
     const body = await readFile(new URL('../dist' + file, import.meta.url));
-    const headers = /^\/(?:en\/)?previews\//.test(path) ? previewHeaders : {};
+    const headers = /^\/(?:en\/)?previews\//.test(path) ? previewHeaders : path === '/sandbox/' ? sandboxHeaders : {};
     if (!protectedFile) {
       // Font không đổi nên giữ lâu dài. Tệp khác được hỏi lại, chưa đổi thì trả 304 và không phải tải lại.
       const etag = `"${createHash('sha256').update(body).digest('base64url')}"`;

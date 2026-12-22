@@ -1,6 +1,7 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import Artifacts from '../app/artifacts';
 import Resources, { TypeIcon } from '../app/resources';
 import { text } from '../app/text';
 
@@ -229,8 +230,40 @@ function Login({ register, connectionError }) {
   </>;
 }
 
+/** Switches the library between saved links and artifacts, and keeps the choice in the address. */
+function Library({ me }) {
+  const [mode, setMode] = useState(window.location.hash === '#artifacts' ? 'artifacts' : 'links');
+  // Once opened, artifacts stay mounted while links are shown, so a draft survives the switch.
+  const [artifactsOpened, setArtifactsOpened] = useState(false);
+  useEffect(() => {
+    const follow = () => setMode(window.location.hash === '#artifacts' ? 'artifacts' : 'links');
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, []);
+  useEffect(() => {
+    if (mode === 'artifacts') setArtifactsOpened(true);
+    const languageSwitch = document.querySelector('.languages a:not([aria-current])');
+    if (languageSwitch) languageSwitch.setAttribute('href', languageSwitch.pathname + (mode === 'artifacts' ? '#artifacts' : ''));
+  }, [mode]);
+  function choose(next) {
+    setMode(next);
+    window.history.replaceState(null, '', next === 'artifacts' ? '#artifacts' : window.location.pathname + window.location.search);
+  }
+  const tools = <div className="library-modes" role="group" aria-label={copy.content}>
+    {[['links', copy.links], ['artifacts', copy.artifacts]].map(([value, label]) =>
+      <button type="button" key={value} aria-pressed={mode === value} onClick={() => choose(value)}>{label}</button>)}
+  </div>;
+  const signOut = () => window.location.replace(login);
+  return <>
+    {mode === 'links' && <Resources backend={backend} copy={copy} titleAs="h1" onSignOut={signOut} tools={tools} />}
+    {(mode === 'artifacts' || artifactsOpened) && <div className="library-mode" hidden={mode !== 'artifacts'}>
+      <Artifacts backend={backend} copy={copy} me={me} onSignOut={signOut} tools={tools} />
+    </div>}
+  </>;
+}
+
 function Portal({ route }) {
-  const [ready, setReady] = useState(false);
+  const [me, setMe] = useState(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -244,7 +277,7 @@ function Portal({ route }) {
       const signedIn = data.session?.user?.emailVerified;
       if (signedIn && route === 'login') window.location.replace(library);
       else if (!signedIn && route === 'library') window.location.replace(login);
-      else setReady(true);
+      else setMe(signedIn ? data.session.user.id : '');
     }).catch(() => { if (active) setError(true); });
     return () => { active = false; };
   }, [route]);
@@ -254,9 +287,9 @@ function Portal({ route }) {
     return <Login register={query.get('register') === '1'} connectionError={error ? copy.connectionError : ''} />;
   }
   if (error) return <p className="portal-status portal-error" role="alert">{copy.connectionError}</p>;
-  if (!ready) return <p className="portal-status" role="status">{copy.checking}</p>;
+  if (me === null) return <p className="portal-status" role="status">{copy.checking}</p>;
 
-  return <Resources backend={backend} copy={copy} titleAs="h1" onSignOut={() => window.location.replace(login)} />;
+  return <Library me={me} />;
 }
 
 const portal = document.querySelector('[data-portal]');
