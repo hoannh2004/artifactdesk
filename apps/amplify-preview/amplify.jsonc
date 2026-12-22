@@ -1,7 +1,23 @@
 {
   "name": "artifactdesk",
   "env": {
-    "production": {},
+    "production": {
+      "backend": {
+        "auth": {
+          "appName": "ArtifactDesk",
+          "emailAndPassword": {
+            "enabled": true,
+            "requireEmailVerification": true,
+            "disableSignUp": true
+          },
+          "trustedOrigins": ["https://artifactdesk.space"],
+          "emailVerification": { "sendOnSignIn": false },
+          "platform": {
+            "hostedUi": { "enabled": true }
+          }
+        }
+      }
+    },
     "preview": {
       "backend": {
         "auth": {
