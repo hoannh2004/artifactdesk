@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-// Bốn loại đầu dùng đúng bốn hình của logo.
+// Bốn loại đầu có bốn hình riêng: vuông, tròn, tam giác và giọt nước.
 const categoryIcons = {
   all: <path d="M20 20h90v90H20zM140 20h90v90h-90zM20 140h90v90H20zM140 140h90v90h-90z" />,
   document: <rect width="250" height="250" rx="58" />,
