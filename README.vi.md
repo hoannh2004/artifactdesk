@@ -32,7 +32,7 @@
 
 ArtifactDesk là thư viện cho tài liệu, slide, báo cáo và artifact tương tác. Vercel chạy trang web song ngữ. Amplify quản lý tài khoản, xác minh email, liên kết riêng, artifact HTML và nhóm của từng tài khoản trong PostgreSQL. Docker cung cấp kho riêng dùng Keycloak với cổng quản trị và cổng thành viên.
 
-Dự án hướng đến việc cho phép các AI agent tải lên và tải xuống qua MCP theo quyền của từng nhóm lab.
+Các AI agent như Claude Code và Codex có thể tìm, đọc, tạo và sửa artifact [qua MCP](#kết-nối-ai-agent), bằng khóa có thể giới hạn trong một nhóm.
 
 Giao diện thư viện mới nằm ở [`apps/library`](apps/library/README.md), chạy riêng với dữ liệu mẫu.
 
@@ -86,6 +86,18 @@ Mọi thành viên đều tạo được artifact. Mở **Kho riêng**, chọn *
 NestJS kiểm tra quyền ở từng lượt đọc và mã hóa nội dung trước khi ghi vào MinIO. Tên nhóm và metadata của artifact trong PostgreSQL cũng được mã hóa. BullMQ kiểm tra dữ liệu đã lưu và Socket.IO cập nhật trạng thái. Bản xem trước chạy JavaScript viết trong tệp, trong một khung cách ly không tải hay mở được trang web khác và không truy cập được trang ArtifactDesk.
 
 Trên trang dùng Amplify, mở **Thư viện của tôi** rồi chọn **Artifact**. Tạo artifact và nhóm theo cùng luật như trên, nhưng thêm thành viên bằng email của tài khoản đã xác minh. Mỗi tài khoản tạo tối đa 200 artifact. Quyền xem và sửa do chính sách hàng (RLS) của PostgreSQL kiểm tra. Bản xem trước chạy trong trang `/sandbox/`, với chính sách bảo mật riêng trong `vercel.json`. Bản này chưa mã hóa nội dung như bản Docker. CD chạy migration trong `apps/amplify-preview/migrations` trước khi triển khai trang web.
+
+<a id="kết-nối-ai-agent"></a>
+
+### Kết nối AI agent qua MCP
+
+1. Trong **Thư viện của tôi**, mở **AI agent** và tạo khóa. Chọn phạm vi (mọi artifact bạn xem được, hoặc một nhóm), quyền ghi và thời hạn.
+2. Chép cấu hình cho Claude Code, Codex hoặc agent khác. Khóa chỉ hiện một lần, và hệ thống chỉ lưu mã băm của khóa.
+3. Dán một prompt mẫu trong cùng cửa sổ vào agent.
+
+Máy chủ nằm ở `/mcp/` trên tên miền của website, có các công cụ `get_access`, `list_artifacts`, `get_artifact`, `create_artifact`, `update_artifact` và hai prompt `create-artifact`, `improve-artifact`. Khóa thay mặt người tạo ra nó, theo cùng luật như thư viện, và không xóa được artifact. Khóa ngừng hoạt động khi hết hạn hoặc bị xóa; khóa của một nhóm mất theo nhóm đó. Ứng dụng kết nối phải gửi được header `Authorization`; chưa hỗ trợ connector claude.ai cần OAuth.
+
+[`api/mcp.js`](api/mcp.js) chạy dưới dạng Vercel function và dùng `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` của dự án. Nội dung artifact được gửi sang Amplify dạng base64, vì tường lửa của Amplify trả `403` khi nội dung yêu cầu có thẻ `<script>`. Kho riêng tư chạy bằng Docker chưa có máy chủ MCP.
 
 Để thêm artifact vào thư viện dành cho thành viên, dùng tệp HTML độc lập hoặc link HTTPS đến tài nguyên đã xuất bản. Viết tên, mô tả và danh mục bằng tiếng Việt hoặc tiếng Anh.
 

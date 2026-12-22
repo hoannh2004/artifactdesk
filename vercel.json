@@ -1,10 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "if [ -n \"$AMPLIFY_BACKEND_URL\" ] && [ -n \"$AMPLIFY_BACKEND_PUBLISHABLE_KEY\" ]; then npm ci --include=dev --prefix apps/amplify-preview; fi",
+  "installCommand": "npm ci && if [ -n \"$AMPLIFY_BACKEND_URL\" ] && [ -n \"$AMPLIFY_BACKEND_PUBLISHABLE_KEY\" ]; then npm ci --include=dev --prefix apps/amplify-preview; fi",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": true,
+  "rewrites": [{ "source": "/mcp/", "destination": "/api/mcp" }],
   "headers": [
     {
       "source": "/fonts/(.*)",

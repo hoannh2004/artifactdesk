@@ -32,7 +32,7 @@
 
 ArtifactDesk is a library for documents, slides, reports, and interactive artifacts. Vercel hosts the bilingual site. Amplify manages accounts, email verification, and each account's saved links, HTML artifacts, and groups in PostgreSQL. The Docker stack provides a private vault with Keycloak and separate portals for administrators and members.
 
-The project roadmap includes MCP uploads and downloads for AI agents, with access scoped to each lab group.
+AI agents such as Claude Code and Codex can find, read, create and edit artifacts [over MCP](#connect-an-ai-agent), with keys that can be limited to one group.
 
 A new library interface is in [`apps/library`](apps/library/README.md). It runs on its own with sample data.
 
@@ -86,6 +86,18 @@ To keep a team's work in one place, choose **Create group** and add members by u
 The NestJS API authorizes each read and encrypts content before upload to MinIO. Group names and artifact metadata are encrypted in PostgreSQL. BullMQ verifies saved content and sends status changes through Socket.IO. Previews run the JavaScript written in the file, inside an isolated frame that cannot load or open other sites and has no access to the ArtifactDesk page.
 
 On the Amplify site, open **My library** and choose **Artifacts**. Artifacts and groups follow the same rules, except that members are added by the email of a verified account. Each account can create up to 200 artifacts. PostgreSQL row-level security policies decide who can see and change what. Previews run in the `/sandbox/` page, under its own security policy in `vercel.json`. Unlike the Docker vault, this version does not encrypt content. CD applies the migrations in `apps/amplify-preview/migrations` before it deploys the website.
+
+<a id="connect-an-ai-agent"></a>
+
+### Connect an AI agent over MCP
+
+1. In **My library**, open **AI agents** and create a key. Choose its scope (everything you can see, or one group), whether it can write, and how long it lasts.
+2. Copy the setup shown for Claude Code, Codex or another agent. The key is shown once, and only its hash is stored.
+3. Paste one of the sample prompts from the same window into the agent.
+
+The server is at `/mcp/` on the website's domain and offers `get_access`, `list_artifacts`, `get_artifact`, `create_artifact` and `update_artifact`, plus the prompts `create-artifact` and `improve-artifact`. A key acts as the member who made it, under the same rules as the library, and cannot delete artifacts. It stops working when it expires or is deleted, and a key for one group ends with that group. Clients must be able to send an `Authorization` header; claude.ai connectors that need OAuth are not supported.
+
+[`api/mcp.js`](api/mcp.js) runs as a Vercel function and uses the project's `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. It sends artifact content to Amplify as base64, because Amplify's firewall answers `403` to a request body that shows a `<script>` tag. The Docker vault has no MCP server.
 
 For the authenticated gallery, add a standalone HTML file or an HTTPS link to a published resource. Write the title, description, and category in either Vietnamese or English.
 

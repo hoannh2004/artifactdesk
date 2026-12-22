@@ -16,7 +16,7 @@ function failed({ error }) {
 }
 
 /** Asks for a second, separate click before doing something that cannot be undone. */
-function ConfirmButton({ label, question, disabled, onConfirm }) {
+export function ConfirmButton({ label, question, disabled, onConfirm }) {
   const [asking, setAsking] = useState(false);
   const askedAt = useRef(0);
   return <button type="button" className="button" data-asking={asking || undefined} disabled={disabled}

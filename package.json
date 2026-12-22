@@ -11,5 +11,9 @@
     "dev": "npm run build && node scripts/serve.mjs",
     "add": "node scripts/add.mjs",
     "setup:env": "node scripts/setup-env.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
   }
 }

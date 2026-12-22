@@ -1,6 +1,7 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import Agents from '../app/agents';
 import Artifacts from '../app/artifacts';
 import Resources, { TypeIcon } from '../app/resources';
 import Security, { twoFactorError } from '../app/security';
@@ -319,6 +320,7 @@ function Library({ user }) {
     {[['links', copy.links], ['artifacts', copy.artifacts]].map(([value, label]) =>
       <button type="button" key={value} aria-pressed={mode === value} onClick={() => choose(value)}>{label}</button>)}
   </div>
+  <Agents backend={backend} copy={copy} locale={locale} />
   <Security backend={backend} copy={copy} enabled={twoFactor} onChange={setTwoFactor} /></>;
   const signOut = () => window.location.replace(login);
   return <>
