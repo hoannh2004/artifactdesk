@@ -131,6 +131,7 @@ export const text = {
     backupHint: 'Lưu các mã này ở nơi an toàn. Mỗi mã dùng được một lần khi bạn mất điện thoại. Mã chỉ hiện lần này.',
     backupDownload: 'Tải mã dự phòng',
     newBackupCodes: 'Tạo mã dự phòng mới',
+    newBackupCodesHint: 'Các mã dự phòng cũ sẽ ngừng hoạt động.',
     confirmTitle: '2. Nhập mã để xác nhận',
     confirmEnable: 'Xác nhận và bật',
     codeLabel: 'Mã 6 số',
@@ -144,6 +145,7 @@ export const text = {
     backToSignIn: 'Quay lại đăng nhập',
     wrongCode: 'Mã không đúng. Hãy thử lại.',
     codeLocked: 'Bạn đã nhập sai nhiều lần. Hãy thử lại sau 15 phút.',
+    codeAttempts: 'Bạn đã nhập sai nhiều lần. Hãy đăng nhập lại để thử tiếp.',
     codeExpired: 'Phiên nhập mã đã hết hạn. Hãy đăng nhập lại.'
   },
   en: {
@@ -278,6 +280,7 @@ export const text = {
     backupHint: 'Keep these codes somewhere safe. Each one works once if you lose your phone. They are only shown now.',
     backupDownload: 'Download backup codes',
     newBackupCodes: 'Create new backup codes',
+    newBackupCodesHint: 'Your old backup codes will stop working.',
     confirmTitle: '2. Enter a code to confirm',
     confirmEnable: 'Confirm and turn on',
     codeLabel: '6-digit code',
@@ -291,6 +294,7 @@ export const text = {
     backToSignIn: 'Back to sign in',
     wrongCode: 'That code is not correct. Try again.',
     codeLocked: 'Too many wrong codes. Try again in 15 minutes.',
+    codeAttempts: 'Too many wrong codes. Sign in again to keep trying.',
     codeExpired: 'This step has expired. Sign in again.'
   }
 };

@@ -46,10 +46,11 @@ export function twoFactorError(cause, copy, fallback) {
   return fallback;
 }
 
-function SecurityDialog({ backend, copy, enabled, onChange, onClose }) {
+function SecurityDialog({ backend, copy, enabled, codes, onCodes, onChange, onClose }) {
   const dialog = useRef(null);
   const [setup, setSetup] = useState(null);
-  const [codes, setCodes] = useState(null);
+  // What the password is for. While two-factor is on, the member picks this first.
+  const [action, setAction] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
@@ -69,11 +70,15 @@ function SecurityDialog({ backend, copy, enabled, onChange, onClose }) {
     }
   }
 
+  function choose(next) {
+    setAction(next);
+    setError('');
+    setNotice('');
+  }
+
   function submitPassword(event) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const password = new FormData(form).get('password');
-    const action = event.nativeEvent.submitter?.value;
+    const password = new FormData(event.currentTarget).get('password');
     void run(async () => {
       if (!enabled) {
         const { data, error } = await backend.auth.twoFactor.enable({ password, issuer: 'ArtifactDesk' });
@@ -82,15 +87,15 @@ function SecurityDialog({ backend, copy, enabled, onChange, onClose }) {
       } else if (action === 'disable') {
         const { error } = await backend.auth.twoFactor.disable({ password });
         if (error) throw error;
-        setCodes(null);
+        onCodes(null);
         onChange(false);
         setNotice(copy.twoFactorDisabled);
-      } else {
+      } else if (action === 'codes') {
         const { data, error } = await backend.auth.twoFactor.generateBackupCodes({ password });
         if (error) throw error;
-        setCodes(data.backupCodes);
+        onCodes(data.backupCodes);
       }
-      form.reset();
+      setAction('');
     });
   }
 
@@ -107,10 +112,11 @@ function SecurityDialog({ backend, copy, enabled, onChange, onClose }) {
   }
 
   const secret = setup && new URL(setup.totpURI).searchParams.get('secret');
-  return <dialog ref={dialog} className="artifact-preview security-dialog" onClose={onClose} aria-labelledby="security-title">
+  return <dialog ref={dialog} className="artifact-preview security-dialog" onClose={onClose} aria-labelledby="security-title"
+    onCancel={(event) => { if (pending) event.preventDefault(); }}>
     <div className="artifact-preview-heading">
       <h2 id="security-title">{copy.twoFactor}</h2>
-      <button type="button" className="button" onClick={() => dialog.current?.close()}>{copy.close}</button>
+      <button type="button" className="button" disabled={pending} onClick={() => dialog.current?.close()}>{copy.close}</button>
     </div>
     {notice && <p className="portal-status portal-notice" role="status">{notice}</p>}
     {error && <p className="portal-status portal-error" role="alert">{error}</p>}
@@ -125,24 +131,42 @@ function SecurityDialog({ backend, copy, enabled, onChange, onClose }) {
       <label className="field">{copy.codeLabel}
         <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required /></label>
       <button className="button primary" disabled={pending}>{copy.confirmEnable}</button>
-    </form> : <form className="security-form" onSubmit={submitPassword}>
+    </form> : <div className="security-form">
       <p>{enabled ? copy.twoFactorOn : copy.twoFactorOff}</p>
       {codes && <><h3>{copy.backupTitle}</h3><BackupCodes codes={codes} copy={copy} /></>}
-      <label className="field">{copy.currentPassword}
-        <input name="password" type="password" autoComplete="current-password" required maxLength={128} /></label>
-      {enabled ? <div className="security-actions">
-        <button className="button" value="codes" disabled={pending}>{copy.newBackupCodes}</button>
-        <button className="button" value="disable" disabled={pending}>{copy.disableTwoFactor}</button>
-      </div> : <button className="button primary" value="enable" disabled={pending}>{copy.enableTwoFactor}</button>}
-    </form>}
+      {enabled && !action ? <div className="security-actions">
+        <button type="button" className="button" onClick={() => choose('codes')}>{copy.newBackupCodes}</button>
+        <button type="button" className="button" onClick={() => choose('disable')}>{copy.disableTwoFactor}</button>
+      </div> : <form key={action} className="security-form" onSubmit={submitPassword}>
+        {action === 'codes' && <p>{copy.newBackupCodesHint}</p>}
+        <label className="field">{copy.currentPassword}
+          <input name="password" type="password" autoComplete="current-password" required maxLength={128} autoFocus={enabled} /></label>
+        <div className="security-actions">
+          <button className="button primary" disabled={pending}>
+            {!enabled ? copy.enableTwoFactor : action === 'disable' ? copy.disableTwoFactor : copy.newBackupCodes}</button>
+          {enabled && <button type="button" className="button" disabled={pending} onClick={() => choose('')}>{copy.cancel}</button>}
+        </div>
+      </form>}
+    </div>}
   </dialog>;
 }
 
 /** Opens the two-factor settings. */
 export default function Security({ backend, copy, enabled, onChange }) {
   const [open, setOpen] = useState(false);
+  // Kept here rather than in the dialog: a browser can close a dialog despite onCancel, and new codes
+  // have already replaced the old ones by the time they arrive. They reopen it so they are always seen.
+  const [codes, setCodes] = useState(null);
+  function showCodes(next) {
+    setCodes(next);
+    if (next) setOpen(true);
+  }
+  function close() {
+    setOpen(false);
+    setCodes(null);
+  }
   return <>
     <button type="button" className="button" onClick={() => setOpen(true)}>{copy.security}</button>
-    {open && <SecurityDialog backend={backend} copy={copy} enabled={enabled} onChange={onChange} onClose={() => setOpen(false)} />}
+    {open && <SecurityDialog backend={backend} copy={copy} enabled={enabled} codes={codes} onCodes={showCodes} onChange={onChange} onClose={close} />}
   </>;
 }

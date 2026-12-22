@@ -59,7 +59,9 @@ function CodeStep({ onRestart }) {
       if (!data.session?.user?.emailVerified) throw Error(copy.signInError);
       window.location.replace(library);
     } catch (cause) {
-      if (cause.code === 'INVALID_TWO_FACTOR_COOKIE') onRestart(copy.codeExpired);
+      // The backend ends the step after five wrong codes. Later codes fail even when they are right.
+      if (cause.code === 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE') onRestart(copy.codeAttempts);
+      else if (cause.code === 'INVALID_TWO_FACTOR_COOKIE') onRestart(copy.codeExpired);
       else setError(twoFactorError(cause, copy, copy.wrongCode));
       setPending(false);
     }
