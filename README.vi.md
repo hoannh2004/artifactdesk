@@ -59,11 +59,13 @@ Với cổng Docker/K3s hoặc Amplify chạy trên tên miền riêng, đặt �
 
 Để đo hiệu năng trang chào mừng bằng Cloudflare Web Analytics, thêm tên miền trong Cloudflare và đặt `GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN` thành token công khai trong đoạn mã Cloudflare cung cấp cho dự án Vercel tương ứng. Triển khai lại để áp dụng. Beacon chỉ chạy trên trang chào mừng khi khách chưa đăng nhập và địa chỉ không kèm query hay fragment. [Cấu hình Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/get-started/)
 
-### Chống bot khi đăng ký bằng Cloudflare Turnstile
+### Chống bot khi đăng ký và đăng nhập bằng Cloudflare Turnstile
 
 1. Dùng widget Managed cho phép tên miền trang đăng ký, ví dụ `dev.artifactdesk.space` cho develop. [Cấu hình Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/get-started/)
 2. Trong môi trường Amplify tương ứng, đặt `TURNSTILE_SIGNUP_ORIGIN` thành đúng origin Vercel của trang đăng ký và lưu `TURNSTILE_SECRET` dưới dạng bí mật phía máy chủ. Triển khai Amplify với origin đó trong `trustedOrigins`. Cấu hình preview và production đã cho phép `dev.artifactdesk.space` và `artifactdesk.space`, và tắt đăng ký trực tiếp bằng email và mật khẩu. Đặt `emailAndPassword.disableSignUp` tương tự trước khi bật ở môi trường khác. [Cấu hình xác thực Amplify](https://docs.aws.amazon.com/amplify/latest/userguide/backend-auth-config.html)
-3. Trong dự án Vercel tương ứng, đặt `GALLERY_TURNSTILE_SITE_KEY` thành khóa công khai của widget và `GALLERY_PORTAL_ORIGIN` thành origin **hosting** Amplify phục vụ `/api/signup`. Nếu dự án Vercel có nhiều tên miền, đặt `GALLERY_TURNSTILE_SIGNUP_ORIGIN` thành cùng origin đăng ký đã cấu hình trên Amplify để chuyển các liên kết đăng ký về đó. Triển khai lại Vercel, rồi kiểm tra đăng ký và xác minh email.
+3. Trong dự án Vercel tương ứng, đặt `GALLERY_TURNSTILE_SITE_KEY` thành khóa công khai của widget và `GALLERY_PORTAL_ORIGIN` thành origin **hosting** Amplify phục vụ `/api/signup`. Nếu dự án Vercel có nhiều tên miền, đặt `GALLERY_TURNSTILE_SIGNUP_ORIGIN` thành cùng origin đăng ký đã cấu hình trên Amplify để chuyển các liên kết đăng ký về đó. Triển khai lại Vercel, rồi kiểm tra đăng ký, xác minh email và đăng nhập.
+
+Form đăng nhập dùng cùng widget, và `/api/signin` kiểm tra token của widget. Amplify không có thiết lập CAPTCHA cho đăng nhập, nên cách này chặn bot dùng form nhưng không chặn yêu cầu gửi thẳng tới backend. Để an toàn hơn, mỗi thành viên có thể bật xác thực hai lớp (app xác thực và mã dự phòng) ở nút **Bảo mật** trong thư viện.
 
 <a id="thêm-artifact"></a>
 

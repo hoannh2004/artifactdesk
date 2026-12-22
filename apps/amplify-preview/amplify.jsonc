@@ -14,6 +14,9 @@
           "emailVerification": { "sendOnSignIn": false },
           "platform": {
             "hostedUi": { "enabled": true }
+          },
+          "plugins": {
+            "twoFactor": { "enabled": true }
           }
         }
       }
@@ -34,6 +37,9 @@
           "emailVerification": { "sendOnSignIn": false },
           "platform": {
             "hostedUi": { "enabled": true }
+          },
+          "plugins": {
+            "twoFactor": { "enabled": true }
           }
         }
       }
@@ -54,6 +60,9 @@
       "emailVerification": { "sendOnSignIn": false },
       "platform": {
         "hostedUi": { "enabled": true }
+      },
+      "plugins": {
+        "twoFactor": { "enabled": true }
       }
     }
   }

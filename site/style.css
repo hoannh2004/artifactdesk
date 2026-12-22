@@ -611,6 +611,17 @@ a.lock-enter:hover { background: #ffa580; }
 .artifact-preview::backdrop { background: #1e1e1e80; backdrop-filter: blur(4px); }
 .artifact-preview-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .artifact-preview h2 { min-width: 0; padding-inline-start: 4px; font-size: 20px; overflow-wrap: anywhere; }
+.security-dialog { width: min(520px, calc(100% - 28px)); overflow-y: auto; }
+.security-form { display: grid; gap: 14px; }
+.security-form p, .security-form h3 { margin: 0; }
+.security-form p { color: var(--muted); font-size: 15px; line-height: 1.55; }
+.security-form h3 { margin-top: 10px; font-size: 17px; }
+.security-dialog .portal-status { margin: 0 0 14px; }
+.security-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.qr-code { display: block; width: min(220px, 100%); border-radius: 16px; }
+.secret-key { color: var(--ink); overflow-wrap: anywhere; }
+.backup-codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: 0; padding: 14px 18px; border-radius: 16px; background: var(--field); font-size: 15px; list-style: none; }
+.code-options { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-top: 18px; }
 .artifact-preview iframe { display: block; width: 100%; height: min(70vh, 760px); border: 0; border-radius: 22px; background: #fff; }
 
 /* Bộ sưu tập của lab */

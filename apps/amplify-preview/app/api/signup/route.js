@@ -1,74 +1,13 @@
 import { createServerAdmin } from '@aws-amplifygen3/auth-js/server';
 import { createClient } from '@aws-amplifygen3/backend-client-js';
-import { configuredSignupOrigin } from '../../signup-origin.js';
+import { allowedOrigin, preflight, readJson, reply, verifyTurnstile } from '../../turnstile.js';
 
-const maxRequestSize = 8192;
-const action = 'signup';
 const locales = new Set(['vi', 'en']);
 
-function signupOrigin(request) {
-  const origin = configuredSignupOrigin();
-  return origin?.origin === request.headers.get('origin') ? origin : null;
-}
-
-function reply(origin, status, code) {
-  const headers = { 'Cache-Control': 'no-store', Vary: 'Origin' };
-  if (origin) headers['Access-Control-Allow-Origin'] = origin.origin;
-  return status === 204 ? new Response(null, { status, headers }) : Response.json({ code }, { status, headers });
-}
-
-export function OPTIONS(request) {
-  const origin = signupOrigin(request);
-  if (!origin) return reply(null, 403, 'ORIGIN_REJECTED');
-  return new Response(null, {
-    status: 204,
-    headers: {
-      'Access-Control-Allow-Origin': origin.origin,
-      'Access-Control-Allow-Methods': 'POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      Vary: 'Origin',
-      'Cache-Control': 'no-store'
-    }
-  });
-}
-
-async function verifyTurnstile(secret, token, hostname) {
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-    method: 'POST',
-    body: new URLSearchParams({ secret, response: token }),
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!response.ok) throw new Error('Siteverify unavailable');
-  const result = await response.json();
-  return result.success === true && result.action === action && result.hostname === hostname;
-}
-
-async function readSignup(request) {
-  if (!request.body) return null;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let text = '';
-  let size = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return JSON.parse(text + decoder.decode());
-      size += value.byteLength;
-      if (size > maxRequestSize) {
-        await reader.cancel();
-        return null;
-      }
-      text += decoder.decode(value, { stream: true });
-    }
-  } catch {
-    return null;
-  } finally {
-    reader.releaseLock();
-  }
-}
+export { preflight as OPTIONS };
 
 export async function POST(request) {
-  const origin = signupOrigin(request);
+  const origin = allowedOrigin(request);
   if (!origin) return reply(null, 403, 'ORIGIN_REJECTED');
   const backendUrl = process.env.AMPLIFY_BACKEND_URL;
   const key = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY;
@@ -78,7 +17,7 @@ export async function POST(request) {
     return reply(origin, 415, 'INVALID_SIGNUP');
   }
 
-  const { token, email, password, name, locale } = await readSignup(request) ?? {};
+  const { token, email, password, name, locale } = await readJson(request) ?? {};
   if (typeof token !== 'string' || !token.trim() || token.length > 2048) {
     return reply(origin, 403, 'TURNSTILE_REQUIRED');
   }
@@ -89,7 +28,7 @@ export async function POST(request) {
   }
 
   try {
-    if (!await verifyTurnstile(secret, token, origin.hostname)) {
+    if (!await verifyTurnstile(secret, token, origin.hostname, 'signup')) {
       return reply(origin, 403, 'TURNSTILE_REJECTED');
     }
 
