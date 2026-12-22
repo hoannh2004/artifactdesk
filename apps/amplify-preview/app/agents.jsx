@@ -20,7 +20,7 @@ function CopyBlock({ text, label, copy }) {
   }
   return <div className="copy-block">
     <pre ref={box} tabIndex={0} aria-label={label}>{text}</pre>
-    <div className="agents-actions">
+    <div className="security-actions">
       <button type="button" className="button" onClick={() => void copyText()}>{copy.copyText}</button>
       <span className="field-hint" role="status">{state}</span>
     </div>
@@ -28,7 +28,7 @@ function CopyBlock({ text, label, copy }) {
 }
 
 /** The new key, ready to paste into an agent. It cannot be shown again. */
-function NewKey({ secret, copy }) {
+function NewKey({ secret, copy, onDone }) {
   const url = new URL('/mcp/', window.location.origin).href;
   const setups = [
     ['Claude Code', copy.setupTerminal, `claude mcp add --transport http --scope user artifactdesk ${url} --header "Authorization: Bearer ${secret}"`],
@@ -37,24 +37,26 @@ function NewKey({ secret, copy }) {
   ];
   const [chosen, setChosen] = useState(0);
   const [name, hint, config] = setups[chosen];
-  return <section className="agents-form agent-new" aria-labelledby="agent-new-title">
+  return <section className="settings-block agent-new" aria-labelledby="agent-new-title">
     <h3 id="agent-new-title">{copy.agentConnect}</h3>
     <p>{copy.agentKeyOnce}</p>
     <div className="library-modes" role="group" aria-label={copy.agentConnect}>{setups.map(([label], index) =>
       <button type="button" key={label} aria-pressed={index === chosen} onClick={() => setChosen(index)}>{label}</button>)}</div>
     <p>{hint}</p>
     <CopyBlock key={chosen} text={config} label={name} copy={copy} />
+    <div className="security-actions"><button type="button" className="button" onClick={onDone}>{copy.agentKeySaved}</button></div>
   </section>;
 }
 
-function AgentsDialog({ backend, copy, locale, secret, onSecret, onClose }) {
-  const dialog = useRef(null);
+/** Keys for AI agents that reach the library over MCP. `active` is false while the section is hidden. */
+export default function Agents({ backend, copy, locale, active }) {
   const [keys, setKeys] = useState(null);
   const [groups, setGroups] = useState([]);
+  // The key can never be read again, so it stays until the member puts it away.
+  const [secret, setSecret] = useState('');
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [now] = useState(Date.now);
-  useEffect(() => { dialog.current?.showModal(); }, []);
 
   const refresh = useCallback(async () => {
     const [keyList, groupList] = await Promise.all([
@@ -65,7 +67,8 @@ function AgentsDialog({ backend, copy, locale, secret, onSecret, onClose }) {
     setKeys(keyList.data);
     setGroups(groupList.data);
   }, [backend]);
-  useEffect(() => { refresh().catch(() => setError(copy.agentLoadError)); }, [refresh, copy.agentLoadError]);
+  // Groups can change in the library, so the choices are read again each time the section is shown.
+  useEffect(() => { if (active) refresh().catch(() => setError(copy.agentLoadError)); }, [active, refresh, copy.agentLoadError]);
 
   async function change(action) {
     setPending(true);
@@ -91,40 +94,35 @@ function AgentsDialog({ backend, copy, locale, secret, onSecret, onClose }) {
       });
       if (error) throw error;
       form.reset();
-      onSecret(data);
+      setSecret(data);
     });
   }
 
   const date = (value) => new Date(value).toLocaleDateString(locale === 'vi' ? 'vi-VN' : 'en-GB');
   const scope = (key) => key.group_id ? groups.find(({ id }) => id === key.group_id)?.name ?? copy.agentLostGroup : copy.agentEverything;
 
-  return <dialog ref={dialog} className="artifact-preview agents-dialog" onClose={onClose} aria-labelledby="agents-title"
-    onCancel={(event) => { if (pending) event.preventDefault(); }}>
-    <div className="artifact-preview-heading">
-      <h2 id="agents-title">{copy.agents}</h2>
-      <button type="button" className="button" disabled={pending} onClick={() => dialog.current?.close()}>{copy.close}</button>
-    </div>
+  return <>
+    <p className="portal-status">{copy.agentsIntro}</p>
     {error && <p className="portal-status portal-error" role="alert">{error}</p>}
-    <div className="agents-form">
-      <p>{copy.agentsIntro}</p>
-      {secret && <NewKey key={secret} secret={secret} copy={copy} />}
-      {keys?.length > 0 && <>
-        <h3>{copy.agentKeys}</h3>
-        <ul className="agent-keys">{keys.map((key) => <li key={key.id}>
-          <div>
-            <strong>{key.name}</strong>
-            <small>{scope(key)} · {key.can_write ? copy.agentWrite : copy.agentRead}</small>
-            <small>{Date.parse(key.expires_at) < now ? copy.agentExpired : `${copy.agentExpires} ${date(key.expires_at)}`}
-              {' · '}{key.last_used_at ? `${copy.agentLastUsed} ${date(key.last_used_at)}` : copy.agentNeverUsed}</small>
-          </div>
-          <ConfirmButton label={copy.remove} question={copy.agentRemoveQuestion} disabled={pending} onConfirm={() => void change(async () => {
-            const { error } = await backend.from('agent_keys').delete().eq('id', key.id);
-            if (error) throw error;
-          })} />
-        </li>)}</ul>
-      </>}
-      <h3>{copy.agentCreate}</h3>
-      <form className="agents-form" onSubmit={create}>
+    {secret && <NewKey key={secret} secret={secret} copy={copy} onDone={() => setSecret('')} />}
+    {keys?.length > 0 && <section className="settings-block" aria-labelledby="agent-keys-title">
+      <h3 id="agent-keys-title">{copy.agentKeys}</h3>
+      <ul className="device-list">{keys.map((key) => <li key={key.id}>
+        <div>
+          <strong>{key.name}</strong>
+          <small>{scope(key)} · {key.can_write ? copy.agentWrite : copy.agentRead}</small>
+          <small>{Date.parse(key.expires_at) < now ? copy.agentExpired : `${copy.agentExpires} ${date(key.expires_at)}`}
+            {' · '}{key.last_used_at ? `${copy.agentLastUsed} ${date(key.last_used_at)}` : copy.agentNeverUsed}</small>
+        </div>
+        <ConfirmButton label={copy.remove} question={copy.agentRemoveQuestion} disabled={pending} onConfirm={() => void change(async () => {
+          const { error } = await backend.from('agent_keys').delete().eq('id', key.id);
+          if (error) throw error;
+        })} />
+      </li>)}</ul>
+    </section>}
+    <section className="settings-block" aria-labelledby="agent-create-title">
+      <h3 id="agent-create-title">{copy.agentCreate}</h3>
+      <form className="settings-form" onSubmit={create}>
         <label className="field">{copy.agentName}<input name="name" required maxLength={80} pattern=".*\S.*" placeholder="Claude Code" autoComplete="off" /></label>
         <label className="field">{copy.agentScope}
           <select name="group" aria-describedby="agent-scope-hint">
@@ -141,27 +139,16 @@ function AgentsDialog({ backend, copy, locale, secret, onSecret, onClose }) {
           <label className="field">{copy.agentLifetime}
             <select name="days" defaultValue={90}>{lifetimes.map((days) => <option key={days} value={days}>{copy.agentDays(days)}</option>)}</select></label>
         </div>
-        <div className="agents-actions"><button className="button primary" disabled={pending}>{copy.agentCreate}</button></div>
+        <div className="security-actions"><button className="button primary" disabled={pending}>{copy.agentCreate}</button></div>
       </form>
-      <h3>{copy.agentPrompts}</h3>
+    </section>
+    <section className="settings-block" aria-labelledby="agent-prompts-title">
+      <h3 id="agent-prompts-title">{copy.agentPrompts}</h3>
       <p>{copy.agentPromptsHint}</p>
       {copy.agentPromptList.map(([title, prompt]) => <details key={title} className="agent-prompt">
         <summary>{title}</summary>
         <CopyBlock text={prompt} label={title} copy={copy} />
       </details>)}
-    </div>
-  </dialog>;
-}
-
-/** Opens the settings for AI agents that reach the library over MCP. */
-export default function Agents({ backend, copy, locale }) {
-  const [open, setOpen] = useState(false);
-  // Kept here rather than in the dialog, which a browser can close while a key is being made.
-  // The key can never be read again, so its arrival reopens the dialog.
-  const [secret, setSecret] = useState('');
-  return <>
-    <button type="button" className="button" onClick={() => setOpen(true)}>{copy.agents}</button>
-    {open && <AgentsDialog backend={backend} copy={copy} locale={locale} secret={secret}
-      onSecret={(value) => { setSecret(value); setOpen(true); }} onClose={() => { setOpen(false); setSecret(''); }} />}
+    </section>
   </>;
 }

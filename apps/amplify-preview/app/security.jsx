@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import qrcode from 'qrcode-generator';
 
 /** An inline SVG, because the library's policy allows no data: images. */
@@ -21,6 +21,37 @@ function QrCode({ value, label }) {
   </svg>;
 }
 
+/** Runs one change at a time. The action returns the notice to show once it has worked. */
+export function useAction(copy, fallback) {
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  function clear() {
+    setNotice('');
+    setError('');
+  }
+
+  async function run(action) {
+    if (pending) return;
+    setPending(true);
+    clear();
+    try {
+      setNotice(await action() ?? '');
+    } catch (cause) {
+      setError(accountError(cause, copy, fallback));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const status = <>
+    {notice && <p className="portal-status portal-notice" role="status">{notice}</p>}
+    {error && <p className="portal-status portal-error" role="alert">{error}</p>}
+  </>;
+  return { pending, run, clear, setError, status };
+}
+
 function BackupCodes({ codes, copy }) {
   function download() {
     const url = URL.createObjectURL(new Blob([`ArtifactDesk\n${copy.backupTitle}\n\n${codes.join('\n')}\n`], { type: 'text/plain' }));
@@ -37,7 +68,7 @@ function BackupCodes({ codes, copy }) {
   </>;
 }
 
-export function twoFactorError(cause, copy, fallback) {
+export function accountError(cause, copy, fallback) {
   if (cause?.code === 'INVALID_PASSWORD') return copy.wrongPassword;
   if (cause?.code === 'INVALID_CODE' || cause?.code === 'INVALID_BACKUP_CODE') return copy.wrongCode;
   if (cause?.code === 'ACCOUNT_TEMPORARILY_LOCKED') return copy.codeLocked;
@@ -46,40 +77,66 @@ export function twoFactorError(cause, copy, fallback) {
   return fallback;
 }
 
-function SecurityDialog({ backend, copy, enabled, codes, onCodes, onChange, onClose }) {
-  const dialog = useRef(null);
+function PasswordForm({ backend, copy, email, onChanged }) {
+  const { pending, run, clear, setError, status } = useAction(copy, copy.changePasswordError);
+
+  function submit(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const newPassword = values.get('new-password');
+    if (newPassword !== values.get('repeat-password')) {
+      clear();
+      setError(copy.passwordMismatch);
+      return;
+    }
+    void run(async () => {
+      const { error } = await backend.auth.changePassword({
+        currentPassword: values.get('current-password'), newPassword, revokeOtherSessions: true
+      });
+      if (error) throw error;
+      form.reset();
+      onChanged();
+      return copy.passwordChanged;
+    });
+  }
+
+  return <section className="settings-block" aria-labelledby="change-password-title">
+    <h3 id="change-password-title">{copy.changePassword}</h3>
+    <p>{copy.changePasswordHint}</p>
+    {status}
+    <form className="settings-form" method="post" onSubmit={submit}>
+      <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
+      <label className="field">{copy.currentPassword}
+        <input name="current-password" type="password" autoComplete="current-password" required maxLength={128} /></label>
+      <label className="field">{copy.newPassword}
+        <input name="new-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} aria-describedby="new-password-rule" />
+        <span className="field-hint" id="new-password-rule">{copy.passwordRule}</span></label>
+      <label className="field">{copy.repeatPassword}
+        <input name="repeat-password" type="password" autoComplete="new-password" required maxLength={128} /></label>
+      <div className="security-actions"><button className="button primary" disabled={pending}>{copy.changePassword}</button></div>
+    </form>
+  </section>;
+}
+
+function TwoFactor({ backend, copy, enabled, onChange }) {
+  const { pending, run, clear, status } = useAction(copy, copy.twoFactorError);
   const [setup, setSetup] = useState(null);
+  // New codes replace the old ones as soon as they arrive, so they stay until the member puts them away.
+  const [codes, setCodes] = useState(null);
   // What the password is for. While two-factor is on, the member picks this first.
   const [action, setAction] = useState('');
-  const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
-  const [pending, setPending] = useState(false);
-  useEffect(() => { dialog.current?.showModal(); }, []);
-
-  async function run(action) {
-    if (pending) return;
-    setPending(true);
-    setError('');
-    setNotice('');
-    try {
-      await action();
-    } catch (cause) {
-      setError(twoFactorError(cause, copy, copy.twoFactorError));
-    } finally {
-      setPending(false);
-    }
-  }
 
   function choose(next) {
     setAction(next);
-    setError('');
-    setNotice('');
+    clear();
   }
 
   function submitPassword(event) {
     event.preventDefault();
     const password = new FormData(event.currentTarget).get('password');
     void run(async () => {
+      let notice;
       if (!enabled) {
         const { data, error } = await backend.auth.twoFactor.enable({ password, issuer: 'ArtifactDesk' });
         if (error) throw error;
@@ -87,15 +144,16 @@ function SecurityDialog({ backend, copy, enabled, codes, onCodes, onChange, onCl
       } else if (action === 'disable') {
         const { error } = await backend.auth.twoFactor.disable({ password });
         if (error) throw error;
-        onCodes(null);
+        setCodes(null);
         onChange(false);
-        setNotice(copy.twoFactorDisabled);
+        notice = copy.twoFactorDisabled;
       } else if (action === 'codes') {
         const { data, error } = await backend.auth.twoFactor.generateBackupCodes({ password });
         if (error) throw error;
-        onCodes(data.backupCodes);
+        setCodes(data.backupCodes);
       }
       setAction('');
+      return notice;
     });
   }
 
@@ -107,37 +165,39 @@ function SecurityDialog({ backend, copy, enabled, codes, onCodes, onChange, onCl
       if (error) throw error;
       setSetup(null);
       onChange(true);
-      setNotice(copy.twoFactorEnabled);
+      return copy.twoFactorEnabled;
     });
   }
 
   const secret = setup && new URL(setup.totpURI).searchParams.get('secret');
-  return <dialog ref={dialog} className="artifact-preview security-dialog" onClose={onClose} aria-labelledby="security-title"
-    onCancel={(event) => { if (pending) event.preventDefault(); }}>
-    <div className="artifact-preview-heading">
-      <h2 id="security-title">{copy.twoFactor}</h2>
-      <button type="button" className="button" disabled={pending} onClick={() => dialog.current?.close()}>{copy.close}</button>
-    </div>
-    {notice && <p className="portal-status portal-notice" role="status">{notice}</p>}
-    {error && <p className="portal-status portal-error" role="alert">{error}</p>}
-    {setup ? <form className="security-form" onSubmit={confirmSetup}>
-      <h3>{copy.scanTitle}</h3>
+  return <section className="settings-block" aria-labelledby="two-factor-title">
+    <h3 id="two-factor-title">{copy.twoFactor}</h3>
+    {!setup && <p>{enabled ? copy.twoFactorOn : copy.twoFactorOff}</p>}
+    {status}
+    {setup ? <form className="settings-form" onSubmit={confirmSetup}>
+      <h4>{copy.scanTitle}</h4>
       <p>{copy.scanHint}</p>
       <QrCode value={setup.totpURI} label={copy.qrLabel} />
       <p>{copy.secretHint} <code className="secret-key">{secret.match(/.{1,4}/g).join(' ')}</code></p>
-      <h3>{copy.backupTitle}</h3>
+      <h4>{copy.saveCodesTitle}</h4>
       <BackupCodes codes={setup.backupCodes} copy={copy} />
-      <h3>{copy.confirmTitle}</h3>
+      <h4>{copy.confirmTitle}</h4>
       <label className="field">{copy.codeLabel}
         <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7} required /></label>
-      <button className="button primary" disabled={pending}>{copy.confirmEnable}</button>
-    </form> : <div className="security-form">
-      <p>{enabled ? copy.twoFactorOn : copy.twoFactorOff}</p>
-      {codes && <><h3>{copy.backupTitle}</h3><BackupCodes codes={codes} copy={copy} /></>}
+      <div className="security-actions">
+        <button className="button primary" disabled={pending}>{copy.confirmEnable}</button>
+        <button type="button" className="button" disabled={pending} onClick={() => { setSetup(null); clear(); }}>{copy.cancel}</button>
+      </div>
+    </form> : <>
+      {codes && <div className="settings-form">
+        <h4>{copy.backupTitle}</h4>
+        <BackupCodes codes={codes} copy={copy} />
+        <div className="security-actions"><button type="button" className="button" onClick={() => setCodes(null)}>{copy.codesSaved}</button></div>
+      </div>}
       {enabled && !action ? <div className="security-actions">
         <button type="button" className="button" onClick={() => choose('codes')}>{copy.newBackupCodes}</button>
         <button type="button" className="button" onClick={() => choose('disable')}>{copy.disableTwoFactor}</button>
-      </div> : <form key={action} className="security-form" onSubmit={submitPassword}>
+      </div> : <form key={action} className="settings-form" method="post" onSubmit={submitPassword}>
         {action === 'codes' && <p>{copy.newBackupCodesHint}</p>}
         <label className="field">{copy.currentPassword}
           <input name="password" type="password" autoComplete="current-password" required maxLength={128} autoFocus={enabled} /></label>
@@ -147,26 +207,91 @@ function SecurityDialog({ backend, copy, enabled, codes, onCodes, onChange, onCl
           {enabled && <button type="button" className="button" disabled={pending} onClick={() => choose('')}>{copy.cancel}</button>}
         </div>
       </form>}
-    </div>}
-  </dialog>;
+    </>}
+  </section>;
 }
 
-/** Opens the two-factor settings. */
-export default function Security({ backend, copy, enabled, onChange }) {
-  const [open, setOpen] = useState(false);
-  // Kept here rather than in the dialog: a browser can close a dialog despite onCancel, and new codes
-  // have already replaced the old ones by the time they arrive. They reopen it so they are always seen.
-  const [codes, setCodes] = useState(null);
-  function showCodes(next) {
-    setCodes(next);
-    if (next) setOpen(true);
+// The first match wins: Edge and Opera also call themselves Chrome, and Chrome calls itself Safari.
+const browsers = [[/Edg/, 'Edge'], [/OPR\//, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'],
+  [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']];
+const systems = [[/iPhone|iPad/, 'iOS'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/CrOS/, 'ChromeOS'], [/Mac OS/, 'macOS'], [/Linux/, 'Linux']];
+
+function deviceName(agent = '', copy) {
+  const nameIn = (list) => list.find(([pattern]) => pattern.test(agent))?.[1];
+  const [browser, system] = [nameIn(browsers), nameIn(systems)];
+  return browser && system ? copy.browserOn(browser, system) : browser ?? system ?? copy.unknownDevice;
+}
+
+/** The id of the session this page uses, which the backend puts in the access token. */
+async function currentSessionId(backend) {
+  const { data } = await backend.auth.getSession();
+  const payload = data.session?.access_token.split('.')[1];
+  return payload && JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')).replace(/[^\x20-\x7e]/g, '?')).sid;
+}
+
+function Devices({ backend, copy, active, version }) {
+  const { pending, run, status } = useAction(copy, copy.actionError);
+  // null while loading, 'old' when the backend no longer lists them, 'failed' when it could not be reached.
+  const [devices, setDevices] = useState(null);
+
+  const load = useCallback(async () => {
+    try {
+      const { data, error } = await backend.auth.listSessions();
+      if (error) throw error;
+      const current = await currentSessionId(backend);
+      return data.sessions.map((session) => ({ ...session, current: session.id === current }))
+        .sort((a, b) => b.current - a.current || b.createdAt.localeCompare(a.createdAt));
+    } catch (cause) {
+      // The backend only lists sessions during the first day after signing in.
+      return cause?.code === 'SESSION_NOT_FRESH' ? 'old' : 'failed';
+    }
+  }, [backend]);
+
+  useEffect(() => {
+    if (!active) return;
+    let shown = true;
+    void load().then((next) => { if (shown) setDevices(next); });
+    return () => { shown = false; };
+  }, [load, active, version]);
+
+  function signOut(change, notice) {
+    void run(async () => {
+      const { error } = await change();
+      if (error) throw error;
+      setDevices(await load());
+      return notice;
+    });
   }
-  function close() {
-    setOpen(false);
-    setCodes(null);
-  }
+
+  const listed = Array.isArray(devices);
+  return <section className="settings-block" aria-labelledby="devices-title">
+    <h3 id="devices-title">{copy.devices}</h3>
+    <p>{copy.devicesHint}</p>
+    {status}
+    {devices === null && <p role="status">{copy.loadingDevices}</p>}
+    {devices === 'old' && <p>{copy.devicesOld}</p>}
+    {devices === 'failed' && <p className="portal-status portal-error" role="alert">{copy.devicesError}</p>}
+    {listed && <ul className="device-list">{devices.map((device) => <li key={device.id}>
+      <div><strong>{deviceName(device.userAgent, copy)}</strong>
+        <small>{copy.signedInAt} {new Date(device.createdAt).toLocaleString(document.documentElement.lang, { dateStyle: 'medium', timeStyle: 'short' })}</small></div>
+      {device.current ? <em>{copy.thisDevice}</em> : <button type="button" className="button" disabled={pending}
+        aria-label={`${copy.signOut}: ${deviceName(device.userAgent, copy)}`}
+        onClick={() => signOut(() => backend.auth.revokeSession({ token: device.token }), copy.deviceSignedOut)}>{copy.signOut}</button>}
+    </li>)}</ul>}
+    {(devices === 'old' || (listed && devices.length > 1)) && <div className="security-actions">
+      <button type="button" className="button" disabled={pending}
+        onClick={() => signOut(() => backend.auth.revokeOtherSessions(), copy.othersSignedOut)}>{copy.signOutOthers}</button>
+    </div>}
+  </section>;
+}
+
+/** Password, two-factor and signed-in devices. `active` is false while the section is hidden. */
+export default function Security({ backend, copy, email, active, twoFactor, onTwoFactor }) {
+  // Changing the password signs the other devices out, so their list is read again.
+  const [passwordChanges, setPasswordChanges] = useState(0);
   return <>
-    <button type="button" className="button" onClick={() => setOpen(true)}>{copy.security}</button>
-    {open && <SecurityDialog backend={backend} copy={copy} enabled={enabled} codes={codes} onCodes={showCodes} onChange={onChange} onClose={close} />}
+    <PasswordForm backend={backend} copy={copy} email={email} onChanged={() => setPasswordChanges((count) => count + 1)} />
+    <TwoFactor backend={backend} copy={copy} enabled={twoFactor} onChange={onTwoFactor} />
+    <Devices backend={backend} copy={copy} active={active} version={passwordChanges} />
   </>;
 }

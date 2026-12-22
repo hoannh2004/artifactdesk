@@ -73,7 +73,7 @@ When you deploy by hand, keep the same order and check the routes first:
 node scripts/check-turnstile-routes.mjs https://<amplify-hosting-origin> https://<registration-origin>
 ```
 
-The same widget guards the sign-in form, and `/api/signin` checks its token. Amplify has no CAPTCHA setting for sign-in, so this stops bots that use the form but not requests sent straight to the backend. For stronger protection, each member can turn on two-factor authentication (authenticator app and backup codes) under **Security** in the library.
+The same widget guards the sign-in form, and `/api/signin` checks its token. Amplify has no CAPTCHA setting for sign-in, so this stops bots that use the form but not requests sent straight to the backend. For stronger protection, each member can turn on two-factor authentication (authenticator app and backup codes) in the library, under **Settings**, **Security**. The same section changes the password and signs out other devices.
 
 <a id="add-an-artifact"></a>
 
@@ -91,9 +91,9 @@ On the Amplify site, open **My library** and choose **Artifacts**. Artifacts and
 
 ### Connect an AI agent over MCP
 
-1. In **My library**, open **AI agents** and create a key. Choose its scope (everything you can see, or one group), whether it can write, and how long it lasts.
+1. In **My library**, open **Settings**, **AI agents** and create a key. Choose its scope (everything you can see, or one group), whether it can write, and how long it lasts.
 2. Copy the setup shown for Claude Code, Codex or another agent. The key is shown once, and only its hash is stored.
-3. Paste one of the sample prompts from the same window into the agent.
+3. Paste one of the sample prompts from the same page into the agent.
 
 The server is at `/mcp/` on the website's domain and offers `get_access`, `list_artifacts`, `get_artifact`, `create_artifact` and `update_artifact`, plus the prompts `create-artifact` and `improve-artifact`. A key acts as the member who made it, under the same rules as the library, and cannot delete artifacts. It stops working when it expires or is deleted, and a key for one group ends with that group. Clients must be able to send an `Authorization` header; claude.ai connectors that need OAuth are not supported.
 

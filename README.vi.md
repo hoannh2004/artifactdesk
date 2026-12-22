@@ -73,7 +73,7 @@ Khi triển khai bằng tay, giữ đúng thứ tự đó và kiểm tra route t
 node scripts/check-turnstile-routes.mjs https://<origin-hosting-amplify> https://<origin-đăng-ký>
 ```
 
-Form đăng nhập dùng cùng widget, và `/api/signin` kiểm tra token của widget. Amplify không có thiết lập CAPTCHA cho đăng nhập, nên cách này chặn bot dùng form nhưng không chặn yêu cầu gửi thẳng tới backend. Để an toàn hơn, mỗi thành viên có thể bật xác thực hai lớp (app xác thực và mã dự phòng) ở nút **Bảo mật** trong thư viện.
+Form đăng nhập dùng cùng widget, và `/api/signin` kiểm tra token của widget. Amplify không có thiết lập CAPTCHA cho đăng nhập, nên cách này chặn bot dùng form nhưng không chặn yêu cầu gửi thẳng tới backend. Để an toàn hơn, mỗi thành viên có thể bật xác thực hai lớp (app xác thực và mã dự phòng) trong thư viện, ở **Cài đặt**, mục **Bảo mật**. Mục này cũng có đổi mật khẩu và đăng xuất các thiết bị khác.
 
 <a id="thêm-artifact"></a>
 
@@ -91,9 +91,9 @@ Trên trang dùng Amplify, mở **Thư viện của tôi** rồi chọn **Artifa
 
 ### Kết nối AI agent qua MCP
 
-1. Trong **Thư viện của tôi**, mở **AI agent** và tạo khóa. Chọn phạm vi (mọi artifact bạn xem được, hoặc một nhóm), quyền ghi và thời hạn.
+1. Trong **Thư viện của tôi**, mở **Cài đặt**, mục **AI agent** và tạo khóa. Chọn phạm vi (mọi artifact bạn xem được, hoặc một nhóm), quyền ghi và thời hạn.
 2. Chép cấu hình cho Claude Code, Codex hoặc agent khác. Khóa chỉ hiện một lần, và hệ thống chỉ lưu mã băm của khóa.
-3. Dán một prompt mẫu trong cùng cửa sổ vào agent.
+3. Dán một prompt mẫu trong cùng trang vào agent.
 
 Máy chủ nằm ở `/mcp/` trên tên miền của website, có các công cụ `get_access`, `list_artifacts`, `get_artifact`, `create_artifact`, `update_artifact` và hai prompt `create-artifact`, `improve-artifact`. Khóa thay mặt người tạo ra nó, theo cùng luật như thư viện, và không xóa được artifact. Khóa ngừng hoạt động khi hết hạn hoặc bị xóa; khóa của một nhóm mất theo nhóm đó. Ứng dụng kết nối phải gửi được header `Authorization`; chưa hỗ trợ connector claude.ai cần OAuth.
 

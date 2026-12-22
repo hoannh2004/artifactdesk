@@ -1,10 +1,10 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import Agents from '../app/agents';
 import Artifacts from '../app/artifacts';
 import Resources, { TypeIcon } from '../app/resources';
-import Security, { twoFactorError } from '../app/security';
+import { accountError } from '../app/security';
+import Settings from '../app/settings';
 import { text } from '../app/text';
 
 const locale = document.documentElement.lang;
@@ -63,7 +63,7 @@ function CodeStep({ onRestart }) {
       // The backend ends the step after five wrong codes. Later codes fail even when they are right.
       if (cause.code === 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE') onRestart(copy.codeAttempts);
       else if (cause.code === 'INVALID_TWO_FACTOR_COOKIE') onRestart(copy.codeExpired);
-      else setError(twoFactorError(cause, copy, copy.wrongCode));
+      else setError(accountError(cause, copy, copy.wrongCode));
       setPending(false);
     }
   }
@@ -296,37 +296,46 @@ function Login({ register, connectionError }) {
   </>;
 }
 
-/** Switches the library between saved links and artifacts, and keeps the choice in the address. */
-function Library({ user }) {
-  const [mode, setMode] = useState(window.location.hash === '#artifacts' ? 'artifacts' : 'links');
-  // Once opened, artifacts stay mounted while links are shown, so a draft survives the switch.
-  const [artifactsOpened, setArtifactsOpened] = useState(false);
-  const [twoFactor, setTwoFactor] = useState(Boolean(user.twoFactorEnabled));
+const settingsModes = ['settings', 'security', 'agents'];
+const modes = ['links', 'artifacts', ...settingsModes];
+const hashOf = (mode) => mode === 'links' ? '' : '#' + mode;
+const modeInAddress = () => modes.find((mode) => mode !== 'links' && hashOf(mode) === window.location.hash) ?? 'links';
+
+/** Switches between saved links, artifacts and the settings sections, and keeps the choice in the address. */
+function Library({ user: signedIn }) {
+  const [user, setUser] = useState(signedIn);
+  const [mode, setMode] = useState(modeInAddress);
+  // Once opened, artifacts and settings stay mounted, so a draft, new backup codes or a new agent key survive the switch.
+  const [opened, setOpened] = useState([mode]);
   useEffect(() => {
-    const follow = () => setMode(window.location.hash === '#artifacts' ? 'artifacts' : 'links');
+    const follow = () => setMode(modeInAddress());
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
   }, []);
   useEffect(() => {
-    if (mode === 'artifacts') setArtifactsOpened(true);
+    setOpened((current) => current.includes(mode) ? current : [...current, mode]);
     const languageSwitch = document.querySelector('.languages a:not([aria-current])');
-    if (languageSwitch) languageSwitch.setAttribute('href', languageSwitch.pathname + (mode === 'artifacts' ? '#artifacts' : ''));
+    if (languageSwitch) languageSwitch.setAttribute('href', languageSwitch.pathname + hashOf(mode));
   }, [mode]);
   function choose(next) {
     setMode(next);
-    window.history.replaceState(null, '', next === 'artifacts' ? '#artifacts' : window.location.pathname + window.location.search);
+    window.history.replaceState(null, '', hashOf(next) || window.location.pathname + window.location.search);
   }
+  const inSettings = settingsModes.includes(mode);
   const tools = <><div className="library-modes" role="group" aria-label={copy.content}>
     {[['links', copy.links], ['artifacts', copy.artifacts]].map(([value, label]) =>
       <button type="button" key={value} aria-pressed={mode === value} onClick={() => choose(value)}>{label}</button>)}
   </div>
-  <Agents backend={backend} copy={copy} locale={locale} />
-  <Security backend={backend} copy={copy} enabled={twoFactor} onChange={setTwoFactor} /></>;
+  <button type="button" className="button settings-button" aria-pressed={inSettings} onClick={() => { if (!inSettings) choose('settings'); }}>{copy.settings}</button></>;
   const signOut = () => window.location.replace(login);
   return <>
     {mode === 'links' && <Resources backend={backend} copy={copy} titleAs="h1" onSignOut={signOut} tools={tools} />}
-    {(mode === 'artifacts' || artifactsOpened) && <div className="library-mode" hidden={mode !== 'artifacts'}>
+    {(mode === 'artifacts' || opened.includes('artifacts')) && <div className="library-mode" hidden={mode !== 'artifacts'}>
       <Artifacts backend={backend} copy={copy} me={user.id} onSignOut={signOut} tools={tools} />
+    </div>}
+    {(inSettings || opened.some((entry) => settingsModes.includes(entry))) && <div className="library-mode" hidden={!inSettings}>
+      <Settings backend={backend} copy={copy} locale={locale} user={user} section={mode} onSection={choose}
+        onUserChange={(change) => setUser((current) => ({ ...current, ...change }))} onSignOut={signOut} tools={tools} />
     </div>}
   </>;
 }
