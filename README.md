@@ -59,6 +59,12 @@ For a separately hosted Docker/K3s or Amplify portal, set `GALLERY_PORTAL_ORIGIN
 
 To measure the public welcome pages with Cloudflare Web Analytics, add the hostname in Cloudflare and set `GALLERY_CLOUDFLARE_WEB_ANALYTICS_TOKEN` to the public site token from the generated snippet in the corresponding Vercel project. Redeploy to apply it. The beacon runs for signed-out visits to the welcome pages without a query string or fragment. [Cloudflare Web Analytics setup](https://developers.cloudflare.com/web-analytics/get-started/)
 
+### Protect registration with Cloudflare Turnstile
+
+1. Use a managed widget that allows the registration hostname, such as `dev.artifactdesk.space` for develop. [Cloudflare Turnstile setup](https://developers.cloudflare.com/turnstile/get-started/)
+2. In the matching Amplify environment, set `TURNSTILE_SIGNUP_ORIGIN` to the exact Vercel registration origin and store `TURNSTILE_SECRET` as a server-side secret. Deploy the Amplify app with that origin in `trustedOrigins`. The preview config already allows the develop origin and disables direct email-and-password sign-ups. Apply the same `emailAndPassword.disableSignUp` setting before enabling another environment. [Amplify auth configuration](https://docs.aws.amazon.com/amplify/latest/userguide/backend-auth-config.html)
+3. In the matching Vercel project, set `GALLERY_TURNSTILE_SITE_KEY` to the public sitekey and `GALLERY_PORTAL_ORIGIN` to the Amplify **hosting** origin that serves `/api/signup`. If the Vercel project has multiple domains, set `GALLERY_TURNSTILE_SIGNUP_ORIGIN` to the same registration origin configured in Amplify. Registration links opened on other domains then redirect there. Redeploy Vercel, then check registration and email verification.
+
 <a id="add-an-artifact"></a>
 
 ## <img src="brand/icons/add.svg" width="28" height="28" align="top" alt=""> Add an artifact

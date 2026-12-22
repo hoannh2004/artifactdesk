@@ -2,7 +2,26 @@
   "name": "artifactdesk",
   "env": {
     "production": {},
-    "preview": {}
+    "preview": {
+      "backend": {
+        "auth": {
+          "appName": "ArtifactDesk",
+          "emailAndPassword": {
+            "enabled": true,
+            "requireEmailVerification": true,
+            "disableSignUp": true
+          },
+          "trustedOrigins": [
+            "https://dev.artifactdesk.space",
+            "https://codex-artifact-gallery-develop.vercel.app"
+          ],
+          "emailVerification": { "sendOnSignIn": false },
+          "platform": {
+            "hostedUi": { "enabled": true }
+          }
+        }
+      }
+    }
   },
   "deploy": {
     "install": "npm ci",

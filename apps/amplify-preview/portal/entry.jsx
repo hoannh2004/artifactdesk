@@ -12,6 +12,7 @@ const query = new URLSearchParams(window.location.search);
 const callbackURL = new URL(login + '?verified=1', window.location.origin).href;
 const turnstileSiteKey = process.env.GALLERY_TURNSTILE_SITE_KEY;
 const signupUrl = process.env.GALLERY_SIGNUP_URL;
+const signupOrigin = process.env.GALLERY_TURNSTILE_SIGNUP_ORIGIN;
 const backend = createClient(process.env.AMPLIFY_BACKEND_URL, process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY, {
   auth: { authMode: 'token' }
 });
@@ -49,18 +50,21 @@ function Login({ register, connectionError }) {
   const [widgetFailed, setWidgetFailed] = useState(false);
   const widgetContainer = useRef(null);
   const widgetId = useRef(null);
+  const submitting = useRef(false);
+  const showWidget = protectedSignup && !sentTo;
 
   useEffect(() => {
-    if (!protectedSignup) return;
-    const script = document.createElement('script');
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.async = true;
-    script.onload = () => {
+    if (!showWidget) return;
+    let script;
+    function renderWidget() {
       try {
-        widgetId.current = window.turnstile.render(widgetContainer.current, {
+        const container = widgetContainer.current;
+        widgetId.current = window.turnstile.render(container, {
           sitekey: turnstileSiteKey,
           action: 'signup',
           language: locale,
+          size: container.clientWidth < 300 ? 'compact' : 'normal',
+          'response-field': false,
           callback: (value) => {
             setToken(value);
             setWidgetFailed(false);
@@ -74,21 +78,36 @@ function Login({ register, connectionError }) {
       } catch {
         setWidgetFailed(true);
       }
-    };
-    script.onerror = () => setWidgetFailed(true);
-    document.head.append(script);
+    }
+    if (window.turnstile) {
+      renderWidget();
+    } else {
+      script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true;
+      script.onload = renderWidget;
+      script.onerror = () => setWidgetFailed(true);
+      document.head.append(script);
+    }
     return () => {
-      script.remove();
+      if (script) {
+        script.onload = null;
+        script.onerror = null;
+        script.remove();
+      }
       if (widgetId.current !== null) window.turnstile?.remove(widgetId.current);
+      widgetId.current = null;
     };
-  }, [protectedSignup]);
+  }, [showWidget]);
 
   async function submit(event) {
     event.preventDefault();
+    if (pending || submitting.current || (protectedSignup && !token)) return;
     const form = event.currentTarget;
     const values = new FormData(form);
     const email = values.get('email').trim();
     const password = values.get('password');
+    submitting.current = true;
     setPending(true);
     setError('');
     setNotice('');
@@ -103,11 +122,8 @@ function Login({ register, connectionError }) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, password, name, locale, token })
           });
-          if (result.status === 403) {
-            setError(copy.turnstileError);
-            return;
-          }
-          if (!result.ok) throw new Error(copy.signUpError);
+          if (!result.ok) throw Object.assign(new Error(copy.signUpError), { status: result.status });
+          setToken('');
         } else {
           const { error } = await backend.auth.signUp.email({ email, password, name, callbackURL });
           if (error) throw error;
@@ -122,7 +138,9 @@ function Login({ register, connectionError }) {
         window.location.replace(library);
       }
     } catch (cause) {
-      if (cause.code === 'EMAIL_NOT_VERIFIED') {
+      if (protectedSignup && cause.status === 403) {
+        setError(copy.turnstileError);
+      } else if (cause.code === 'EMAIL_NOT_VERIFIED') {
         setError(copy.unverified);
         setUnverifiedEmail(email);
       } else if (cause.status === 0 || cause.status >= 500) {
@@ -132,11 +150,12 @@ function Login({ register, connectionError }) {
       } else {
         setError(register ? copy.signUpError : copy.signInError);
       }
-    } finally {
-      if (protectedSignup && widgetId.current !== null) {
+      if (protectedSignup) {
         setToken('');
-        window.turnstile.reset(widgetId.current);
+        if (widgetId.current !== null) window.turnstile.reset(widgetId.current);
       }
+    } finally {
+      submitting.current = false;
       setPending(false);
     }
   }
@@ -162,7 +181,6 @@ function Login({ register, connectionError }) {
     {(error || connectionError) && <p className="portal-status portal-error" role="alert">{error || connectionError}</p>}
   </>;
 
-  // Form chỉ ẩn đi sau khi gửi để ô xác minh Turnstile vẫn còn nếu người dùng quay lại đổi email.
   return <>
     <section className="auth-card">
       {sentTo && <div className="auth-body auth-sent">
@@ -244,8 +262,13 @@ function Portal({ route }) {
 const portal = document.querySelector('[data-portal]');
 if (portal) {
   const languageSwitch = document.querySelector('.languages a:not([aria-current])');
-  if (languageSwitch && query.get('register') === '1') languageSwitch.href += '?register=1';
-  createRoot(portal).render(<Portal route={portal.dataset.portal} />);
+  const register = portal.dataset.portal === 'login' && query.get('register') === '1';
+  if (register && signupOrigin && signupOrigin !== window.location.origin) {
+    window.location.replace(new URL(login + '?register=1', signupOrigin));
+  } else {
+    if (languageSwitch && register) languageSwitch.href += '?register=1';
+    createRoot(portal).render(<Portal route={portal.dataset.portal} />);
+  }
 }
 
 const analytics = document.querySelector('script[data-web-analytics]')?.dataset.webAnalytics;

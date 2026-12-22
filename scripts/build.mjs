@@ -30,6 +30,12 @@ if (turnstileSiteKey && (!externalPortal || !/^[\w-]{10,128}$/.test(turnstileSit
   throw new Error('Turnstile sign-up requires a valid GALLERY_TURNSTILE_SITE_KEY and an HTTPS GALLERY_PORTAL_ORIGIN.');
 }
 const signupUrl = turnstileSiteKey ? new URL('/api/signup', externalPortal).href : '';
+const canonicalSignup = turnstileSiteKey ? (process.env.GALLERY_TURNSTILE_SIGNUP_ORIGIN ?? '').trim() : '';
+const canonicalSignupOrigin = URL.parse(canonicalSignup);
+if (canonicalSignup && (canonicalSignupOrigin?.protocol !== 'https:'
+  || canonicalSignupOrigin.href !== canonicalSignupOrigin.origin + '/')) {
+  throw new Error('GALLERY_TURNSTILE_SIGNUP_ORIGIN must be the HTTPS origin allowed by the Turnstile widget.');
+}
 const wordmark = (await readFile(new URL('../site/wordmark.svg', import.meta.url), 'utf8')).trim();
 const entries = await readCatalog();
 const htmlEscape = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -155,16 +161,20 @@ function welcomePage(lang) {
   const text = locales[lang];
   const portal = privatePortal || unifiedPortal ? '' : externalPortal?.origin;
   const loginPath = portal === undefined ? null : escape(`${portal}/${lang}/login${unifiedPortal ? '/' : ''}`);
+  const signupPath = loginPath === null ? null : `${loginPath}?register=1`;
   const actions = loginPath === null
     ? `<p class="welcome-access">${text.portalUnavailable}</p>`
     : `<div class="welcome-actions">
         <a class="button primary" href="${loginPath}">${text.signIn}<span aria-hidden="true">→</span></a>
-        <a class="button" href="${loginPath}?register=1">${text.register}</a>
+        <a class="button" href="${signupPath}">${text.register}</a>
       </div>`;
   return page(lang, `${name} · ${text.home}`, homeIntro(lang), homeBody(lang, actions, loginPath === null ? '' : actions, loginPath), {
     welcome: true,
     nav: homeNav(lang),
-    actions: loginPath === null ? '' : `<a class="button primary" href="${loginPath}">${text.signIn}</a>`
+    actions: loginPath === null ? '' : `<div class="topbar-auth">
+          <a class="button primary" href="${loginPath}">${text.signIn}</a>
+          <a class="button topbar-register" href="${signupPath}">${text.register}</a>
+        </div>`
   });
 }
 
@@ -260,7 +270,9 @@ for (const asset of ['style.css', 'app.js', 'home.js', 'theme.js', 'favicon.svg'
 for (const folder of ['fonts/', 'flags/']) await cp(new URL('../site/' + folder, import.meta.url), new URL(folder, output), { recursive: true });
 if (unifiedPortal) {
   const { buildPortal } = await import('../apps/amplify-preview/portal/build.mjs');
-  await buildPortal(output, endpoint.origin, publishableKey, { turnstileSiteKey, signupUrl });
+  await buildPortal(output, endpoint.origin, publishableKey, {
+    turnstileSiteKey, signupUrl, canonicalSignupOrigin: canonicalSignupOrigin?.origin ?? ''
+  });
 }
 
 for (const [lang, text] of Object.entries(locales)) {

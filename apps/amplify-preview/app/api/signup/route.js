@@ -1,16 +1,14 @@
 import { createServerAdmin } from '@aws-amplifygen3/auth-js/server';
 import { createClient } from '@aws-amplifygen3/backend-client-js';
+import { configuredSignupOrigin } from '../../signup-origin.js';
 
 const maxRequestSize = 8192;
 const action = 'signup';
 const locales = new Set(['vi', 'en']);
 
 function signupOrigin(request) {
-  const origin = URL.parse(process.env.TURNSTILE_SIGNUP_ORIGIN ?? '');
-  return origin && origin.href === origin.origin + '/' && origin.origin === request.headers.get('origin')
-    && (origin.protocol === 'https:'
-      || (origin.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(origin.hostname)))
-    ? origin : null;
+  const origin = configuredSignupOrigin();
+  return origin?.origin === request.headers.get('origin') ? origin : null;
 }
 
 function reply(origin, status, code) {
