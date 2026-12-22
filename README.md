@@ -119,3 +119,9 @@ To add an English translation to a Vietnamese entry, use `--title-en`, `--descri
 | `main` | Production |
 
 `ci.yml` tests builds and calls `cd.yml` on pushes to the two release branches. CD deploys Amplify, then Vercel, with short-lived OIDC credentials limited to this project, and publishes Gallery, API and Web container images to GHCR. Deployment addresses are kept in local environment configuration. Use [the K3s chart](infra/k3s/README.md) to deploy those images into a cluster with persistent services.
+
+## Copyright
+
+© 2026 ArtifactDesk. All rights reserved. This repository has no open-source license, so please ask for permission before using its code.
+
+The Be Vietnam Pro font in `site/fonts` belongs to its authors and is licensed under the [SIL Open Font License 1.1](site/fonts/OFL.txt). Other third-party components keep their own licenses.

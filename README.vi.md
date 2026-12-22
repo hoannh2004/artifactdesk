@@ -119,3 +119,9 @@ Dùng đồng thời `--title-en`, `--description-en` và `--category-en` nếu 
 | `main` | Production |
 
 `ci.yml` build và kiểm thử. Khi push lên hai nhánh trên, CI gọi `cd.yml` để deploy Amplify rồi Vercel qua OIDC và xuất bản các image Gallery, API và Web trên GHCR. Địa chỉ triển khai được giữ trong cấu hình môi trường cục bộ. [Chart K3s](infra/k3s/README.md) dùng các image này cùng hạ tầng lưu trữ của cụm.
+
+## Bản quyền
+
+© 2026 ArtifactDesk. Bảo lưu mọi quyền. Repo này không có giấy phép mã nguồn mở, vui lòng xin phép trước khi sử dụng mã nguồn.
+
+Font Be Vietnam Pro trong `site/fonts` thuộc về các tác giả của font và dùng [SIL Open Font License 1.1](site/fonts/OFL.txt). Các thành phần khác của bên thứ ba giữ giấy phép riêng.
