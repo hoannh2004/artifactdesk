@@ -67,21 +67,25 @@ async function requireNoOnlyGroup(secret) {
   throw new ToolError(`Nothing was saved. This key only reaches the group ${JSON.stringify(groups[0].name)}, so it cannot save a private artifact, and everyone in that group would see this one. If the user agrees to that, call create_artifact again with group_id ${only_group}. To keep it private, they need a key for every artifact they can see.`);
 }
 
-async function createArtifact(secret, args) {
+/** Calls a function that saves. `unconfirmed` tells the agent what to do when the save may have gone through. */
+async function save(name, secret, args, unconfirmed) {
   try {
-    return await call('agent_create_artifact', secret, args);
+    return await call(name, secret, args);
   } catch (error) {
     // A 4xx answer means nothing was saved. After a timeout, a lost connection or a 5xx, it may have been.
     if (error instanceof ToolError || error.status < 500) throw error;
     console.error(error.message);
-    throw new ToolError('ArtifactDesk did not confirm the save, so the artifact may already exist. Do not create it again yet: wait a moment, then call list_artifacts with its title as the search and check updated_at. Create it again only if it is not there.');
+    throw new ToolError(unconfirmed);
   }
 }
 
 const encode = (draft) => Buffer.from(JSON.stringify(draft)).toString('base64');
 
-function checkSize(html) {
-  if (html !== undefined && Buffer.byteLength(html) > maxHtmlBytes) throw new ToolError('The HTML is over 2 MB. Make the file smaller and try again.');
+function checkDraft(draft) {
+  // Half an emoji is not valid Unicode, and the database refuses it every time.
+  const broken = Object.entries(draft).find(([, value]) => value !== undefined && !value.isWellFormed());
+  if (broken) throw new ToolError(`The ${broken[0]} contains half of an emoji or other character (a lone surrogate). Remove or replace it and try again.`);
+  if (draft.html !== undefined && Buffer.byteLength(draft.html) > maxHtmlBytes) throw new ToolError('The HTML is over 2 MB. Make the file smaller and try again.');
 }
 
 /** Turns a result (an array means several parts) into tool output, and a failure into a message the agent can act on. */
@@ -147,9 +151,10 @@ function createServer(secret) {
     }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
   }, tool(async ({ group_id, ...draft }) => {
-    checkSize(draft.html);
+    checkDraft(draft);
     if (!group_id) await requireNoOnlyGroup(secret);
-    return createArtifact(secret, { draft: encode(draft), target_group: group_id ?? null });
+    return save('agent_create_artifact', secret, { draft: encode(draft), target_group: group_id ?? null },
+      'ArtifactDesk did not confirm the save, so the artifact may already exist. Do not create it again yet: wait a moment, then call list_artifacts with its title as the search and check updated_at. Create it again only if it is not there.');
   }));
 
   server.registerTool('update_artifact', {
@@ -162,8 +167,9 @@ function createServer(secret) {
     }),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false }
   }, tool(async ({ id, version, ...draft }) => {
-    checkSize(draft.html);
-    const saved = await call('agent_save_artifact', secret, { target: id, expected: version, draft: encode(draft) });
+    checkDraft(draft);
+    const saved = await save('agent_save_artifact', secret, { target: id, expected: version, draft: encode(draft) },
+      'ArtifactDesk did not confirm the edit, so it may already be saved. Wait a moment, then call get_artifact. If it already has your edit, you are done. If not, redo the edit with the version it returns.');
     if (!saved) throw new ToolError('Nothing was saved: the artifact was changed or deleted since you read it, or this key does not reach it. Call get_artifact again and redo the edit on the new version.');
     return saved;
   }));

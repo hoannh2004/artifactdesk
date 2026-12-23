@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConfirmButton } from './artifacts';
+import { useLeaveWarning } from './security';
 
 const lifetimes = [30, 90, 365];
 
@@ -55,19 +56,28 @@ export default function Agents({ backend, copy, locale, active }) {
   // The new key: its value, the ids that were listed before it, and its own id once the list shows it.
   // It can never be read again, so it stays until the member puts it away or it is deleted.
   const [secret, setSecret] = useState(null);
+  useLeaveWarning(secret !== null);
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const latestLoad = useRef(0);
   const [pending, setPending] = useState(false);
   const [now] = useState(Date.now);
   const [group, setGroup] = useState('');
   // The chosen group can be gone after a reload. The select must not fall back to a key for everything.
   const lostGroup = group !== '' && !groups.some(({ id }) => id === group);
 
+  /** Reloads the lists. A failure shows until a later load works. */
   const refresh = useCallback(async () => {
+    const load = ++latestLoad.current;
     const [keyList, groupList] = await Promise.all([
       backend.from('agent_keys').select('id, name, group_id, can_write, expires_at, last_used_at').order('created_at', { ascending: false }),
       backend.from('artifact_groups').select('id, name').order('created_at')
-    ]);
-    if (keyList.error || groupList.error) throw keyList.error ?? groupList.error;
+    ]).catch((error) => [{ error }, { error }]);
+    // An older answer that arrives late lacks the new key, and would take it off the screen.
+    if (load !== latestLoad.current) return;
+    const failed = Boolean(keyList.error || groupList.error);
+    setLoadFailed(failed);
+    if (failed) return;
     setKeys(keyList.data);
     setSecret((current) => {
       const id = current?.id ?? keyList.data.find((key) => !current?.known.includes(key.id))?.id;
@@ -77,14 +87,14 @@ export default function Agents({ backend, copy, locale, active }) {
     setGroups(groupList.data);
   }, [backend]);
   // Groups can change in the library, so the choices are read again each time the section is shown.
-  useEffect(() => { if (active) refresh().catch(() => setError(copy.agentLoadError)); }, [active, refresh, copy.agentLoadError]);
+  useEffect(() => { if (active) void refresh(); }, [active, refresh]);
 
   async function change(action) {
     setPending(true);
     setError('');
     try {
       await action();
-      await refresh().catch(() => setError(copy.agentLoadError));
+      await refresh();
     } catch (cause) {
       setError(cause.code === '54000' ? copy.agentKeyLimit : copy.actionError);
     } finally {
@@ -114,6 +124,7 @@ export default function Agents({ backend, copy, locale, active }) {
 
   return <>
     <p className="portal-status">{copy.agentsIntro}</p>
+    {loadFailed && <p className="portal-status portal-error" role="alert">{copy.agentLoadError}</p>}
     {error && <p className="portal-status portal-error" role="alert">{error}</p>}
     {secret && <NewKey key={secret.value} secret={secret.value} copy={copy} onDone={() => setSecret(null)} />}
     {keys?.length > 0 && <section className="settings-block" aria-labelledby="agent-keys-title">

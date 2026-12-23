@@ -3,6 +3,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import qrcode from 'qrcode-generator';
 
+/** Asks before the page is left or reloaded while it shows something that cannot be shown again. */
+export function useLeaveWarning(active) {
+  useEffect(() => {
+    if (!active) return;
+    const warn = (event) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [active]);
+}
+
 /** An inline SVG, because the library's policy allows no data: images. */
 function QrCode({ value, label }) {
   const code = qrcode(0, 'M');
@@ -131,6 +141,7 @@ function TwoFactor({ backend, copy, enabled, onChange }) {
   const [setup, setSetup] = useState(null);
   // New codes replace the old ones as soon as they arrive, so they stay until the member puts them away.
   const [codes, setCodes] = useState(null);
+  useLeaveWarning(codes !== null);
   // What the password is for. While two-factor is on, the member picks this first.
   const [action, setAction] = useState('');
 
@@ -233,7 +244,10 @@ function deviceName(agent = '', copy) {
 async function currentSessionId(backend) {
   const { data } = await backend.auth.getSession();
   const payload = data.session?.access_token.split('.')[1];
-  return payload && JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')).replace(/[^\x20-\x7e]/g, '?')).sid;
+  if (!payload) return undefined;
+  const claims = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')).replace(/[^\x20-\x7e]/g, '?'));
+  // The library's types call it session_id.
+  return claims.sid ?? claims.session_id;
 }
 
 function Devices({ backend, copy, active, version }) {
@@ -245,7 +259,12 @@ function Devices({ backend, copy, active, version }) {
     try {
       const { data, error } = await backend.auth.listSessions();
       if (error) throw error;
-      const current = await currentSessionId(backend);
+      let current = await currentSessionId(backend);
+      if (!data.sessions.some(({ id }) => id === current)) {
+        // Turning two-factor on or off replaces the session, while the cached token still names the old one.
+        await backend.auth.refreshSession();
+        current = await currentSessionId(backend);
+      }
       return data.sessions.map((session) => ({ ...session, current: session.id === current }))
         .sort((a, b) => b.current - a.current || b.createdAt.localeCompare(a.createdAt));
     } catch (cause) {
