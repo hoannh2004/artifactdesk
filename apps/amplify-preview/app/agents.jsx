@@ -58,6 +58,9 @@ export default function Agents({ backend, copy, locale, active }) {
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [now] = useState(Date.now);
+  const [group, setGroup] = useState('');
+  // The chosen group can be gone after a reload. The select must not fall back to a key for everything.
+  const lostGroup = group !== '' && !groups.some(({ id }) => id === group);
 
   const refresh = useCallback(async () => {
     const [keyList, groupList] = await Promise.all([
@@ -91,15 +94,17 @@ export default function Agents({ backend, copy, locale, active }) {
 
   function create(event) {
     event.preventDefault();
+    if (secret || lostGroup) return;
     const form = event.currentTarget;
     const values = new FormData(form);
     void change(async () => {
       const { data, error } = await backend.rpc('create_agent_key', {
-        key_name: values.get('name').trim(), target_group: values.get('group') || null,
+        key_name: values.get('name').trim(), target_group: group || null,
         allow_write: values.get('access') === 'write', valid_days: Number(values.get('days'))
       });
       if (error) throw error;
       form.reset();
+      setGroup('');
       setSecret({ value: data, known: keys?.map(({ id }) => id) ?? [] });
     });
   }
@@ -131,7 +136,8 @@ export default function Agents({ backend, copy, locale, active }) {
       <form className="settings-form" onSubmit={create}>
         <label className="field">{copy.agentName}<input name="name" required maxLength={80} pattern=".*\S.*" placeholder="Claude Code" autoComplete="off" /></label>
         <label className="field">{copy.agentScope}
-          <select name="group" aria-describedby="agent-scope-hint">
+          <select value={lostGroup ? 'lost' : group} onChange={(event) => setGroup(event.target.value)} aria-describedby="agent-scope-hint">
+            {lostGroup && <option value="lost" disabled>{copy.chooseAudience}</option>}
             <option value="">{copy.agentEverything}</option>
             {groups.length > 0 && <optgroup label={copy.agentOneGroup}>
               {groups.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -145,7 +151,9 @@ export default function Agents({ backend, copy, locale, active }) {
           <label className="field">{copy.agentLifetime}
             <select name="days" defaultValue={90}>{lifetimes.map((days) => <option key={days} value={days}>{copy.agentDays(days)}</option>)}</select></label>
         </div>
-        <div className="security-actions"><button className="button primary" disabled={pending}>{copy.agentCreate}</button></div>
+        {secret && <p className="field-hint" id="agent-create-blocked">{copy.agentKeyFirst}</p>}
+        <div className="security-actions"><button className="button primary" disabled={pending || Boolean(secret) || lostGroup}
+          aria-describedby={secret ? 'agent-create-blocked' : undefined}>{copy.agentCreate}</button></div>
       </form>
     </section>
     <section className="settings-block" aria-labelledby="agent-prompts-title">
