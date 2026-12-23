@@ -27,7 +27,9 @@ const messages = {
   AGENT_KEY_INVALID: 'This agent key is wrong, expired or deleted. Ask the user to create a new one in their ArtifactDesk library, under Settings, "AI agents".',
   AGENT_KEY_READ_ONLY: 'This agent key can only read. Ask the user for a key that can create and edit artifacts.',
   AGENT_GROUP_DENIED: 'This key cannot put artifacts in that group. Call get_access to see the groups it reaches.',
-  AGENT_LIMIT: 'The member has reached the limit of 200 artifacts. Ask them to delete some first.'
+  AGENT_LIMIT: 'The member has reached the limit of 200 artifacts. Ask them to delete some first.',
+  // From save_artifact, when the member left the group that still holds their artifact.
+  'Not allowed to put this artifact in that group': 'The member has left the group this artifact is in, so it cannot be edited there. Ask them to edit it in their ArtifactDesk library and change its access first.'
 };
 
 /** An expected failure whose message is written for the agent. */

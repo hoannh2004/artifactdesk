@@ -95,9 +95,9 @@ Trên trang dùng Amplify, mở **Thư viện của tôi** rồi chọn **Artifa
 2. Chép cấu hình cho Claude Code, Codex hoặc agent khác. Khóa chỉ hiện một lần, và hệ thống chỉ lưu mã băm của khóa.
 3. Dán một prompt mẫu trong cùng trang vào agent.
 
-Máy chủ nằm ở `/mcp/` trên tên miền của website, có các công cụ `get_access`, `list_artifacts`, `get_artifact`, `create_artifact`, `update_artifact` và hai prompt `create-artifact`, `improve-artifact`. Khóa thay mặt người tạo ra nó, theo cùng luật như thư viện, và không xóa được artifact. Khóa ngừng hoạt động khi hết hạn hoặc bị xóa; khóa của một nhóm mất theo nhóm đó. Ứng dụng kết nối phải gửi được header `Authorization`; chưa hỗ trợ connector claude.ai cần OAuth.
+Máy chủ nằm ở `/mcp/` trên tên miền của website, có các công cụ `get_access`, `list_artifacts`, `get_artifact`, `create_artifact`, `update_artifact` và hai prompt `create-artifact`, `improve-artifact`. Khóa thay mặt người tạo ra nó, theo cùng luật như thư viện, và không xóa được artifact. Khóa ngừng hoạt động khi hết hạn hoặc bị xóa, không phải khi đổi mật khẩu (form đổi mật khẩu có lựa chọn xóa mọi khóa); khóa của một nhóm mất theo nhóm đó. Ứng dụng kết nối phải gửi được header `Authorization`; chưa hỗ trợ connector claude.ai cần OAuth.
 
-[`api/mcp.js`](api/mcp.js) chạy dưới dạng Vercel function và dùng `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` của dự án. Nội dung artifact được gửi sang Amplify dạng base64, vì tường lửa của Amplify trả `403` khi nội dung yêu cầu có thẻ `<script>`. Kho riêng tư chạy bằng Docker chưa có máy chủ MCP.
+[`api/mcp.js`](api/mcp.js) chạy dưới dạng Vercel function và dùng `AMPLIFY_BACKEND_URL`, `AMPLIFY_BACKEND_PUBLISHABLE_KEY` của dự án. Nội dung artifact được gửi sang Amplify dạng base64, giống form trong thư viện, vì tường lửa của Amplify trả `403` khi nội dung yêu cầu có HTML. Kho riêng tư chạy bằng Docker chưa có máy chủ MCP.
 
 Để thêm artifact vào thư viện dành cho thành viên, dùng tệp HTML độc lập hoặc link HTTPS đến tài nguyên đã xuất bản. Viết tên, mô tả và danh mục bằng tiếng Việt hoặc tiếng Anh.
 

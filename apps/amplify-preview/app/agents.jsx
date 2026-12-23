@@ -52,8 +52,9 @@ function NewKey({ secret, copy, onDone }) {
 export default function Agents({ backend, copy, locale, active }) {
   const [keys, setKeys] = useState(null);
   const [groups, setGroups] = useState([]);
-  // The key can never be read again, so it stays until the member puts it away.
-  const [secret, setSecret] = useState('');
+  // The new key: its value, the ids that were listed before it, and its own id once the list shows it.
+  // It can never be read again, so it stays until the member puts it away or it is deleted.
+  const [secret, setSecret] = useState(null);
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
   const [now] = useState(Date.now);
@@ -65,6 +66,11 @@ export default function Agents({ backend, copy, locale, active }) {
     ]);
     if (keyList.error || groupList.error) throw keyList.error ?? groupList.error;
     setKeys(keyList.data);
+    setSecret((current) => {
+      const id = current?.id ?? keyList.data.find((key) => !current?.known.includes(key.id))?.id;
+      const deleted = current?.id && !keyList.data.some((key) => key.id === id);
+      return !current || deleted ? null : { ...current, id };
+    });
     setGroups(groupList.data);
   }, [backend]);
   // Groups can change in the library, so the choices are read again each time the section is shown.
@@ -94,7 +100,7 @@ export default function Agents({ backend, copy, locale, active }) {
       });
       if (error) throw error;
       form.reset();
-      setSecret(data);
+      setSecret({ value: data, known: keys?.map(({ id }) => id) ?? [] });
     });
   }
 
@@ -104,7 +110,7 @@ export default function Agents({ backend, copy, locale, active }) {
   return <>
     <p className="portal-status">{copy.agentsIntro}</p>
     {error && <p className="portal-status portal-error" role="alert">{error}</p>}
-    {secret && <NewKey key={secret} secret={secret} copy={copy} onDone={() => setSecret('')} />}
+    {secret && <NewKey key={secret.value} secret={secret.value} copy={copy} onDone={() => setSecret(null)} />}
     {keys?.length > 0 && <section className="settings-block" aria-labelledby="agent-keys-title">
       <h3 id="agent-keys-title">{copy.agentKeys}</h3>
       <ul className="device-list">{keys.map((key) => <li key={key.id}>

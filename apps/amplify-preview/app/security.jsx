@@ -72,6 +72,7 @@ export function accountError(cause, copy, fallback) {
   if (cause?.code === 'INVALID_PASSWORD') return copy.wrongPassword;
   if (cause?.code === 'INVALID_CODE' || cause?.code === 'INVALID_BACKUP_CODE') return copy.wrongCode;
   if (cause?.code === 'ACCOUNT_TEMPORARILY_LOCKED') return copy.codeLocked;
+  if (cause?.code === 'KEYS_LEFT') return copy.passwordChangedKeysLeft;
   if (cause?.status === 429) return copy.tryLater;
   if (cause?.status === 0 || cause?.status >= 500) return copy.connectionError;
   return fallback;
@@ -97,7 +98,11 @@ function PasswordForm({ backend, copy, email, onChanged }) {
       if (error) throw error;
       form.reset();
       onChanged();
-      return copy.passwordChanged;
+      if (!values.has('remove-keys')) return copy.passwordChanged;
+      // A delete needs a filter. The backend only lets members reach their own keys.
+      const removal = await backend.from('agent_keys').delete().not('id', 'is', null);
+      if (removal.error) throw Object.assign(new Error('Keys left'), { code: 'KEYS_LEFT' });
+      return copy.passwordChangedKeysRemoved;
     });
   }
 
@@ -114,6 +119,8 @@ function PasswordForm({ backend, copy, email, onChanged }) {
         <span className="field-hint" id="new-password-rule">{copy.passwordRule}</span></label>
       <label className="field">{copy.repeatPassword}
         <input name="repeat-password" type="password" autoComplete="new-password" required maxLength={128} /></label>
+      <label className="settings-check"><input name="remove-keys" type="checkbox" aria-describedby="remove-keys-hint" />
+        <span>{copy.removeAgentKeys}<span className="field-hint" id="remove-keys-hint">{copy.removeAgentKeysHint}</span></span></label>
       <div className="security-actions"><button className="button primary" disabled={pending}>{copy.changePassword}</button></div>
     </form>
   </section>;

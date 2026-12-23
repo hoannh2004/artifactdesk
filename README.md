@@ -95,9 +95,9 @@ On the Amplify site, open **My library** and choose **Artifacts**. Artifacts and
 2. Copy the setup shown for Claude Code, Codex or another agent. The key is shown once, and only its hash is stored.
 3. Paste one of the sample prompts from the same page into the agent.
 
-The server is at `/mcp/` on the website's domain and offers `get_access`, `list_artifacts`, `get_artifact`, `create_artifact` and `update_artifact`, plus the prompts `create-artifact` and `improve-artifact`. A key acts as the member who made it, under the same rules as the library, and cannot delete artifacts. It stops working when it expires or is deleted, and a key for one group ends with that group. Clients must be able to send an `Authorization` header; claude.ai connectors that need OAuth are not supported.
+The server is at `/mcp/` on the website's domain and offers `get_access`, `list_artifacts`, `get_artifact`, `create_artifact` and `update_artifact`, plus the prompts `create-artifact` and `improve-artifact`. A key acts as the member who made it, under the same rules as the library, and cannot delete artifacts. It stops working when it expires or is deleted, not when the password changes (the password form can delete every key), and a key for one group ends with that group. Clients must be able to send an `Authorization` header; claude.ai connectors that need OAuth are not supported.
 
-[`api/mcp.js`](api/mcp.js) runs as a Vercel function and uses the project's `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. It sends artifact content to Amplify as base64, because Amplify's firewall answers `403` to a request body that shows a `<script>` tag. The Docker vault has no MCP server.
+[`api/mcp.js`](api/mcp.js) runs as a Vercel function and uses the project's `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY`. It sends artifact content to Amplify as base64, as the library form does, because Amplify's firewall answers `403` to a request body that shows HTML. The Docker vault has no MCP server.
 
 For the authenticated gallery, add a standalone HTML file or an HTTPS link to a published resource. Write the title, description, and category in either Vietnamese or English.
 
