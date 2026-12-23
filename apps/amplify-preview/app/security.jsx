@@ -240,10 +240,13 @@ function deviceName(agent = '', copy) {
   return browser && system ? copy.browserOn(browser, system) : browser ?? system ?? copy.unknownDevice;
 }
 
-/** The id of the session this page uses, which the backend puts in the access token. */
+/**
+ * The id of the session this page uses, which the backend puts in the access token. It asks for a new token,
+ * because turning two-factor on or off replaces the session while the cached token still names the old one.
+ */
 async function currentSessionId(backend) {
-  const { data } = await backend.auth.getSession();
-  const payload = data.session?.access_token.split('.')[1];
+  const { data } = await backend.auth.token();
+  const payload = data?.token.split('.')[1];
   if (!payload) return undefined;
   const claims = JSON.parse(atob(payload.replaceAll('-', '+').replaceAll('_', '/')).replace(/[^\x20-\x7e]/g, '?'));
   // The library's types call it session_id.
@@ -259,12 +262,7 @@ function Devices({ backend, copy, active, version }) {
     try {
       const { data, error } = await backend.auth.listSessions();
       if (error) throw error;
-      let current = await currentSessionId(backend);
-      if (!data.sessions.some(({ id }) => id === current)) {
-        // Turning two-factor on or off replaces the session, while the cached token still names the old one.
-        await backend.auth.refreshSession();
-        current = await currentSessionId(backend);
-      }
+      const current = await currentSessionId(backend);
       return data.sessions.map((session) => ({ ...session, current: session.id === current }))
         .sort((a, b) => b.current - a.current || b.createdAt.localeCompare(a.createdAt));
     } catch (cause) {
