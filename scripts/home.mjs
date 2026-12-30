@@ -38,11 +38,11 @@ const text = {
     all: 'Tất cả',
     none: 'Không có tài nguyên mẫu nào khớp.',
     example: 'ke hoach',
-    tileLabels: { signIn: 'Đăng nhập', system: 'Theo hệ thống' },
+    tileLabels: { signIn: 'Đăng nhập' },
     tiles: {
       lock: ['Chỉ mở khi đã đăng nhập', 'Mỗi tài khoản chỉ thấy tài nguyên mình được quyền xem.'],
       type: ['Tiếng Việt và tiếng Anh', 'Đổi ngôn ngữ ngay trên thanh đầu trang.'],
-      mode: ['Nền sáng hoặc nền tối', 'Theo hệ thống, hoặc chọn riêng cho trình duyệt này.']
+      mode: ['Nền sáng hoặc nền tối', 'Kéo mặt trăng hoặc nhấn công tắc để đổi giao diện.']
     },
     faqTitle: 'Câu hỏi thường gặp',
     faq: [
@@ -97,11 +97,11 @@ const text = {
     all: 'All',
     none: 'No sample resources match.',
     example: 'plan',
-    tileLabels: { signIn: 'Sign in', system: 'Match system' },
+    tileLabels: { signIn: 'Sign in' },
     tiles: {
       lock: ['Open only after sign-in', 'Each account sees only the resources it has access to.'],
       type: ['Vietnamese and English', 'Switch languages from the bar at the top of the page.'],
-      mode: ['Light or dark', 'Follow your system, or choose one for this browser.']
+      mode: ['Light or dark', 'Drag the moon or tap the switch to change the theme.']
     },
     faqTitle: 'Common questions',
     faq: [
@@ -186,7 +186,7 @@ export function themeToggle(lang) {
   return `<button type="button" class="eclipse" role="switch" aria-checked="false" aria-label="${label}" title="${label}"><span class="moon" aria-hidden="true"></span></button>`;
 }
 
-// Ba ô tính năng dùng được luôn: đăng nhập, đổi ngôn ngữ và đổi nền (theme.js nhận data-theme-option).
+// Ba ô tính năng dùng được luôn: đăng nhập, đổi ngôn ngữ và đổi nền.
 const tileArt = {
   lock: ({ signIn }, lang, loginPath) => {
     const label = `${signIn} <span aria-hidden="true">→</span>`;
@@ -195,9 +195,7 @@ const tileArt = {
   },
   type: (_, lang) => `<div class="type-art">${[['vi', '/', 'Tiếng Việt'], ['en', '/en/', 'English']].map(([code, path, label]) =>
     `<a href="${path}" lang="${code}" hreflang="${code}"${code === lang ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>`,
-  mode: ({ system }, lang) => `<div class="mode-art">
-    ${themeToggle(lang)}
-    <button type="button" class="mode-system" data-theme-option="system" aria-pressed="false">${system}</button></div>`
+  mode: (_, lang) => `<div class="mode-art">${themeToggle(lang)}</div>`
 };
 
 const pauseIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path class="pause" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/><path class="play" d="M4 2v12l10-6z"/></svg>';

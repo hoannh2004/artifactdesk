@@ -26,7 +26,7 @@
 </tr>
 <tr>
 <td width="60" align="center"><img src="brand/icons/appearance.svg" width="40" height="40" alt=""></td>
-<td><strong>Light, dark, or system</strong><br>Choose an appearance, or follow your device setting.</td>
+<td><strong>Light or dark</strong><br>Drag the moon or tap the switch to change the theme.</td>
 </tr>
 </table>
 

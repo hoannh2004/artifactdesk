@@ -4,7 +4,7 @@
   --rim: .03em;
   --diameter: .41em;
   --travel: calc(1em - 2 * var(--rim) - var(--diameter));
-  font-size: 68px;
+  font-size: 80px;
   position: relative;
   display: block;
   flex: none;
@@ -24,13 +24,10 @@
   cursor: pointer;
 }
 @media (max-width: 640px) {
-  .eclipse { font-size: 62px; }
+  .eclipse { font-size: 74px; }
 }
 
 :root[data-theme="dark"] .eclipse { --phase: 1; }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] .eclipse { --phase: 1; }
-}
 
 .eclipse::before, .eclipse::after, .eclipse .moon, .eclipse .moon::after {
   content: "";

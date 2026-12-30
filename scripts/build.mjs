@@ -82,7 +82,6 @@ const fonts = ['latin-400', 'latin-600', 'vietnamese-400', 'vietnamese-600'];
 function page(lang, title, description, body, { path = '/', nav = '', actions = '', portalRoute = '', welcome = false } = {}) {
   const text = locales[lang];
   const home = text.prefix + '/';
-  const [appearance, system] = lang === 'vi' ? ['Giao diện', 'Theo hệ thống'] : ['Appearance', 'System'];
   const analytics = welcome && analyticsToken;
   const analyticsScript = analytics ? ' https://static.cloudflareinsights.com/beacon.min.js' : '';
   const analyticsConnect = analytics ? ' https://cloudflareinsights.com/cdn-cgi/rum' : '';
@@ -125,10 +124,7 @@ function page(lang, title, description, body, { path = '/', nav = '', actions = 
       <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><img class="brand-mark" src="/favicon.svg" width="30" height="30" alt="">${wordmark}</a>
       ${nav}
       <div class="topbar-actions">
-        <div class="theme-switch" role="group" aria-label="${appearance}">
-          ${themeToggle(lang)}
-          <button type="button" data-theme-option="system" aria-pressed="false" aria-label="${system}" title="${system}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4M8 21h8"/></svg></button>
-        </div>
+        ${themeToggle(lang)}
         <nav class="languages" aria-label="${text.language}">${switches}</nav>
       ${actions}
       </div>

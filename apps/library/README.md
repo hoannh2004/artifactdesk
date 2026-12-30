@@ -18,4 +18,4 @@ Mở địa chỉ hiện trong terminal, mặc định là <http://localhost:517
 
 - Artifact vừa tạo và thứ tự card được giữ trong `sessionStorage`, nên đóng tab là về lại dữ liệu mẫu. Kiểu lưới hoặc danh sách được giữ trong `localStorage`.
 - `TODAY` trong `src/data.ts` là ngày cố định để nhãn "Hôm kia" khớp với bản thiết kế. Thay bằng ngày hiện tại khi nối dữ liệu thật.
-- Giao diện tối theo cài đặt hệ thống, hoặc theo khóa `artifactdesk.theme` (`light` hay `dark`) trong `localStorage`.
+- Giao diện mặc định là sáng. Thư viện đọc lựa chọn từ khóa `artifactdesk.theme` (`light` hay `dark`) trong `localStorage`.

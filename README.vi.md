@@ -26,7 +26,7 @@
 </tr>
 <tr>
 <td width="60" align="center"><img src="brand/icons/appearance.svg" width="40" height="40" alt=""></td>
-<td><strong>Sáng, tối hoặc theo hệ thống</strong><br>Chọn giao diện bạn thích, hoặc theo cài đặt của thiết bị.</td>
+<td><strong>Giao diện sáng hoặc tối</strong><br>Kéo mặt trăng hoặc nhấn công tắc để đổi giao diện.</td>
 </tr>
 </table>
 

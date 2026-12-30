@@ -6,19 +6,11 @@ import { useSyncExternalStore } from 'react';
 // Worker của Monaco không hiểu đường dẫn tương đối, nên cần địa chỉ đầy đủ. Tệp này chỉ chạy trên trình duyệt.
 loader.config({ paths: { vs: window.location.origin + '/monaco/vs' } });
 
-const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-const isDark = () => {
-  const { theme } = document.documentElement.dataset;
-  return theme === 'dark' || (theme !== 'light' && systemTheme.matches);
-};
+const isDark = () => document.documentElement.dataset.theme === 'dark';
 function watchTheme(update: () => void) {
   const observer = new MutationObserver(update);
   observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
-  systemTheme.addEventListener('change', update);
-  return () => {
-    observer.disconnect();
-    systemTheme.removeEventListener('change', update);
-  };
+  return () => observer.disconnect();
 }
 
 export function HtmlEditor({ label, value, edit }: {

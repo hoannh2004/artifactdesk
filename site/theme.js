@@ -1,16 +1,13 @@
 (() => {
   const key = 'artifactdesk.theme';
-  const system = window.matchMedia('(prefers-color-scheme: dark)');
-  let theme = 'system';
-  let options = [];
+  let theme = 'light';
   let switches = [];
 
   function apply(value) {
-    theme = value === 'light' || value === 'dark' ? value : 'system';
-    const dark = theme === 'dark' || (theme === 'system' && system.matches);
+    const dark = value === 'dark';
+    theme = dark ? 'dark' : 'light';
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121212' : '#f6f6f6');
-    for (const option of options) option.setAttribute('aria-pressed', String(option.dataset.themeOption === theme));
     for (const button of switches) button.setAttribute('aria-checked', String(dark));
   }
 
@@ -126,7 +123,6 @@
   window.addEventListener('storage', (event) => {
     if (event.key === key || event.key === null) apply(event.newValue);
   });
-  system.addEventListener('change', () => { if (theme === 'system') apply(theme); });
 
   // Đổi ngôn ngữ là mở trang khác, nên nhớ chỗ đang xem để trang mới hiện đúng chỗ đó và bỏ hiệu ứng mở đầu.
   const placeKey = 'artifactdesk.place';
@@ -155,10 +151,6 @@
     const block = place?.scroll > 0 && blocks()[place.index];
     if (block) window.scrollBy({ top: block.getBoundingClientRect().top - place.top, behavior: 'instant' });
     for (const control of document.querySelectorAll('.languages, .type-art')) bindLanguages(control);
-    options = [...document.querySelectorAll('[data-theme-option]')];
-    for (const option of options) {
-      option.addEventListener('click', () => choose(option.dataset.themeOption));
-    }
     switches = [...document.querySelectorAll('.eclipse')];
     for (const button of switches) bindSwitch(button);
     apply(theme);

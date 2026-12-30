@@ -21,7 +21,7 @@ for (const [lang, prefix] of [['vi', ''], ['en', '/en']]) {
   assert.match(gallery, /id="welcome"/);
   assert.match(gallery, /href="\/eclipse\.css"/);
   assert.match(gallery, /role="switch"/);
-  assert.match(gallery, /data-theme-option="system"/);
+  assert.doesNotMatch(gallery, /data-theme-option="system"/);
   assert.doesNotMatch(gallery, /data-open-add|data-card/);
   if (gallery.includes(`href="/${lang}/login/"`)) {
     assert.ok(gallery.includes(`href="/${lang}/login/?register=1"`));
