@@ -1,6 +1,6 @@
 import { copyFile, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { artifactFile, readCatalog } from './catalog.mjs';
-import { homeBody, homeIntro, homeNav, shapeTiles } from './home.mjs';
+import { homeBody, homeIntro, homeNav, shapeTiles, themeToggle } from './home.mjs';
 import { locales } from './locales.mjs';
 
 const output = new URL('../dist/', import.meta.url);
@@ -77,18 +77,12 @@ const previews = {
   expense: '<div class="receipt"><span>MỖI NGƯỜI</span><strong>187.500 <small>₫</small></strong><i></i><i></i></div>'
 };
 
-const themeIcons = {
-  light: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
-  dark: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
-  system: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>'
-};
-
 const fonts = ['latin-400', 'latin-600', 'vietnamese-400', 'vietnamese-600'];
 
 function page(lang, title, description, body, { path = '/', nav = '', actions = '', portalRoute = '', welcome = false } = {}) {
   const text = locales[lang];
   const home = text.prefix + '/';
-  const theme = lang === 'vi' ? ['Giao diện', 'Sáng', 'Tối', 'Theo hệ thống'] : ['Appearance', 'Light', 'Dark', 'System'];
+  const [appearance, system] = lang === 'vi' ? ['Giao diện', 'Theo hệ thống'] : ['Appearance', 'System'];
   const analytics = welcome && analyticsToken;
   const analyticsScript = analytics ? ' https://static.cloudflareinsights.com/beacon.min.js' : '';
   const analyticsConnect = analytics ? ' https://cloudflareinsights.com/cdn-cgi/rum' : '';
@@ -121,6 +115,7 @@ function page(lang, title, description, body, { path = '/', nav = '', actions = 
   ${fonts.map((font) => `<link rel="preload" href="/fonts/be-vietnam-pro-${font}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n  ')}
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/eclipse.css">
   <script type="module" src="/app.js"></script>
   ${welcome ? '<script type="module" src="/home.js" blocking="render"></script>' : ''}
 </head>
@@ -130,9 +125,9 @@ function page(lang, title, description, body, { path = '/', nav = '', actions = 
       <a class="brand" href="${home}" aria-label="${escape(name)}, ${text.home}"><img class="brand-mark" src="/favicon.svg" width="30" height="30" alt="">${wordmark}</a>
       ${nav}
       <div class="topbar-actions">
-        <div class="theme-switch" role="group" aria-label="${theme[0]}">
-          ${Object.entries(themeIcons).map(([value, icon], index) =>
-            `<button type="button" data-theme-option="${value}" aria-pressed="false" aria-label="${theme[index + 1]}" title="${theme[index + 1]}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></button>`).join('')}
+        <div class="theme-switch" role="group" aria-label="${appearance}">
+          ${themeToggle(lang)}
+          <button type="button" data-theme-option="system" aria-pressed="false" aria-label="${system}" title="${system}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4M8 21h8"/></svg></button>
         </div>
         <nav class="languages" aria-label="${text.language}">${switches}</nav>
       ${actions}
@@ -278,7 +273,7 @@ async function previewSource(entry, lang) {
 
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
-for (const asset of ['style.css', 'app.js', 'home.js', 'theme.js', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
+for (const asset of ['style.css', 'eclipse.css', 'app.js', 'home.js', 'theme.js', 'favicon.svg', 'favicon.ico', 'apple-touch-icon.png']) {
   await copyFile(new URL(`../site/${asset}`, import.meta.url), new URL(asset, output));
 }
 for (const folder of ['fonts/', 'flags/']) await cp(new URL('../site/' + folder, import.meta.url), new URL(folder, output), { recursive: true });

@@ -1,0 +1,106 @@
+/* 1em là chiều rộng công tắc, kể cả ở ô minh họa lớn trên trang chủ. */
+.eclipse {
+  --phase: 0;
+  --rim: .03em;
+  --diameter: .41em;
+  --travel: calc(1em - 2 * var(--rim) - var(--diameter));
+  font-size: 68px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 1em;
+  height: calc(var(--diameter) + 2 * var(--rim));
+  padding: 0;
+  border: 0;
+  border-radius: 1em;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(115deg, #c6c3c1, #f2e9db 62%, #fff8e8);
+  box-shadow: inset .012em .018em .025em #40342461, inset -.01em -.015em .02em #fffc, 0 1px 2px #1112;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .eclipse { font-size: 62px; }
+}
+
+:root[data-theme="dark"] .eclipse { --phase: 1; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] .eclipse { --phase: 1; }
+}
+
+.eclipse::before, .eclipse::after, .eclipse .moon, .eclipse .moon::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.eclipse::before {
+  inset: 0;
+  border-radius: 0;
+  opacity: var(--phase);
+  background:
+    radial-gradient(circle at 15% 35%, #fff 0, transparent .012em),
+    radial-gradient(circle at 34% 58%, #fff 0, transparent .009em),
+    radial-gradient(circle at 45% 24%, #e0d6ff 0, transparent .009em),
+    radial-gradient(circle at 26% 76%, #b0d6ff 0, transparent .012em),
+    radial-gradient(circle at 10% 58%, #b5c8ff 0, transparent .007em),
+    radial-gradient(circle at 29% 20%, #fff9 0, transparent .007em),
+    radial-gradient(circle at 47% 80%, #fff 0, transparent .007em),
+    radial-gradient(circle at 23% 48%, #fff9 0, transparent .006em),
+    linear-gradient(120deg, #090b14, #191c2b 55%, #111118);
+  box-shadow: inset .012em .02em .03em #000b, inset 0 -.01em .02em #ffffff12;
+}
+
+/* Mặt trời cố định tại tâm điểm cuối của mặt trăng. */
+.eclipse::after {
+  inset: calc(var(--rim) + .012em) calc(var(--rim) + .012em) auto auto;
+  width: calc(var(--diameter) - .024em);
+  aspect-ratio: 1;
+  background: radial-gradient(#fffef2 15%, #fffbd4 57%, #ffdf70 71%);
+  box-shadow: 0 0 .03em #ffd35f, 0 0 .17em .045em #fff5bd;
+  opacity: calc(1 - var(--phase) * var(--phase));
+}
+.eclipse .moon {
+  z-index: 1;
+  top: var(--rim);
+  left: var(--rim);
+  width: var(--diameter);
+  height: var(--diameter);
+  transform: translateX(calc(var(--phase) * var(--travel)));
+  background:
+    radial-gradient(ellipse 39% 80% at 103% 48%, #fffef7 20%, #ffefcbb3 52%, transparent 98%),
+    radial-gradient(circle at 66% 32%, transparent 36%, #38333360 68%, #27262a9e 85%),
+    radial-gradient(circle at 57% 16%, #7776 1%, #fff6 2%, transparent 3%),
+    radial-gradient(circle at 81% 54%, #6668 1%, #fffa 2%, transparent 3%),
+    radial-gradient(circle at 18% 43%, #6666 1%, #fff7 2%, transparent 3%),
+    radial-gradient(ellipse at 50% 89%, #7778 2%, #fffa 4%, transparent 5%),
+    radial-gradient(circle at 26% 53%, #6f6b6b 1%, #bab7b6 3%, #eee 4%, transparent 5%),
+    radial-gradient(circle at 72% 31%, #727071 1%, #b6b3b1 4%, #faf7f4 5%, transparent 6%),
+    radial-gradient(circle at 36% 76%, #777 1%, #ccc 3%, #ddd 4%, transparent 5%),
+    radial-gradient(circle at 65% 68%, #666 1%, #ddd 2%, transparent 3%),
+    radial-gradient(circle at 39% 57%, #999 1%, #ddd 2%, transparent 3%),
+    radial-gradient(ellipse 18% 23% at 54% 31%, #9291959c 40%, transparent),
+    radial-gradient(ellipse 15% 23% at 61% 60%, #85848385 40%, transparent),
+    radial-gradient(ellipse 23% 15% at 24% 34%, #aaa9aa 22%, transparent),
+    radial-gradient(circle at 42% 42%, #dfdedf, #aaa9ac);
+  box-shadow: .012em .015em .04em #362b2759, inset .01em .008em .02em #fff5;
+}
+.eclipse .moon::after {
+  inset: 0;
+  opacity: var(--phase);
+  background: radial-gradient(circle at 36% 30%, #131622ed, #050609 75%);
+  box-shadow: inset 0 0 .015em #fff9, 0 0 .009em .004em #fffbe6, 0 0 .06em .01em #ffe3bf88;
+}
+.eclipse[data-dragging] .moon { will-change: transform; }
+.eclipse[data-dragging]::before, .eclipse[data-dragging]::after,
+.eclipse[data-dragging] .moon::after { will-change: opacity; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .eclipse:not([data-dragging]) .moon { transition: transform .36s cubic-bezier(.25, .7, .25, 1); }
+  .eclipse:not([data-dragging])::before, .eclipse:not([data-dragging])::after,
+  .eclipse:not([data-dragging]) .moon::after { transition: opacity .36s cubic-bezier(.25, .7, .25, 1); }
+}

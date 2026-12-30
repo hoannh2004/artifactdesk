@@ -38,7 +38,7 @@ const text = {
     all: 'Tất cả',
     none: 'Không có tài nguyên mẫu nào khớp.',
     example: 'ke hoach',
-    tileLabels: { signIn: 'Đăng nhập', light: 'Nền sáng', dark: 'Nền tối', system: 'Theo hệ thống' },
+    tileLabels: { signIn: 'Đăng nhập', system: 'Theo hệ thống' },
     tiles: {
       lock: ['Chỉ mở khi đã đăng nhập', 'Mỗi tài khoản chỉ thấy tài nguyên mình được quyền xem.'],
       type: ['Tiếng Việt và tiếng Anh', 'Đổi ngôn ngữ ngay trên thanh đầu trang.'],
@@ -97,7 +97,7 @@ const text = {
     all: 'All',
     none: 'No sample resources match.',
     example: 'plan',
-    tileLabels: { signIn: 'Sign in', light: 'Light', dark: 'Dark', system: 'Match system' },
+    tileLabels: { signIn: 'Sign in', system: 'Match system' },
     tiles: {
       lock: ['Open only after sign-in', 'Each account sees only the resources it has access to.'],
       type: ['Vietnamese and English', 'Switch languages from the bar at the top of the page.'],
@@ -181,6 +181,11 @@ const mocks = {
     </div>`
 };
 
+export function themeToggle(lang) {
+  const label = lang === 'vi' ? 'Chế độ tối' : 'Dark mode';
+  return `<button type="button" class="eclipse" role="switch" aria-checked="false" aria-label="${label}" title="${label}"><span class="moon" aria-hidden="true"></span></button>`;
+}
+
 // Ba ô tính năng dùng được luôn: đăng nhập, đổi ngôn ngữ và đổi nền (theme.js nhận data-theme-option).
 const tileArt = {
   lock: ({ signIn }, lang, loginPath) => {
@@ -190,9 +195,8 @@ const tileArt = {
   },
   type: (_, lang) => `<div class="type-art">${[['vi', '/', 'Tiếng Việt'], ['en', '/en/', 'English']].map(([code, path, label]) =>
     `<a href="${path}" lang="${code}" hreflang="${code}"${code === lang ? ' aria-current="page"' : ''}>${label}</a>`).join('')}</div>`,
-  mode: ({ light, dark, system }) => `<div class="mode-art">
-    <button type="button" class="mode-window" data-theme-option="light" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ff8e61"/></svg>${light}</button>
-    <button type="button" class="mode-window mode-window--dark" data-theme-option="dark" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9.5 9.5 0 1 0 9 12.5A8 8 0 0 1 12 3z" fill="#4c9bff"/></svg>${dark}</button>
+  mode: ({ system }, lang) => `<div class="mode-art">
+    ${themeToggle(lang)}
     <button type="button" class="mode-system" data-theme-option="system" aria-pressed="false">${system}</button></div>`
 };
 

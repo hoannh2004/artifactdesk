@@ -13,7 +13,7 @@ const host = process.env.HOST ?? '127.0.0.1';
 const sessionCheck = process.env.GALLERY_API_ORIGIN
   ? new URL('/api/v1/gallery-session', process.env.GALLERY_API_ORIGIN)
   : null;
-const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/app.js', '/home.js', '/theme.js',
+const publicFiles = new Set(['/index.html', '/en/index.html', '/404.html', '/en/404.html', '/style.css', '/eclipse.css', '/app.js', '/home.js', '/theme.js',
   '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/flags/vi.svg', '/flags/en.svg',
   ...['latin-400', 'latin-600', 'vietnamese-400', 'vietnamese-600'].map((font) => `/fonts/be-vietnam-pro-${font}.woff2`)]);
 if (process.env.GALLERY_PORTAL !== '1' && process.env.AMPLIFY_BACKEND_URL && process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY) {

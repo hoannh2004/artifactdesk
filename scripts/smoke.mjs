@@ -10,12 +10,18 @@ async function fetchPage(path) {
   return response;
 }
 
+const switchStyles = await fetchPage('/eclipse.css');
+assert.match(switchStyles.headers.get('content-type') ?? '', /^text\/css/);
+
 for (const [lang, prefix] of [['vi', ''], ['en', '/en']]) {
   const home = await fetchPage(prefix + '/');
   const gallery = await home.text();
   assert.ok(gallery.includes(`<html lang="${lang}">`));
   assert.match(gallery, /<title>ArtifactDesk · /);
   assert.match(gallery, /id="welcome"/);
+  assert.match(gallery, /href="\/eclipse\.css"/);
+  assert.match(gallery, /role="switch"/);
+  assert.match(gallery, /data-theme-option="system"/);
   assert.doesNotMatch(gallery, /data-open-add|data-card/);
   if (gallery.includes(`href="/${lang}/login/"`)) {
     assert.ok(gallery.includes(`href="/${lang}/login/?register=1"`));
