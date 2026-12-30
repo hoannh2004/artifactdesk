@@ -20,22 +20,20 @@
     try { localStorage.setItem(key, theme); } catch { /* The choice still applies to this page. */ }
   }
 
-  function bindSwitch(button) {
-    const moon = button.querySelector('.moon');
+  // Dùng chung cho hai thanh trượt. Chỉ đo khi nhấn và chỉ vẽ một lần mỗi khung hình.
+  function bindDrag(control, measure, select) {
     let drag = null;
     let frame = 0;
     let dragged = false;
 
-    button.addEventListener('pointerdown', (event) => {
-      if (!event.isPrimary || event.button !== 0 || drag) return;
-      // Đo một lần, kể cả khi người dùng kéo giữa lúc nút còn đang trượt.
-      const track = button.getBoundingClientRect();
-      const thumb = moon.getBoundingClientRect();
-      const travel = track.width - track.height;
-      const start = thumb.left - track.left - (track.height - thumb.width) / 2;
+    control.addEventListener('pointerdown', (event) => {
+      if (!event.isPrimary || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || drag) return;
+      const { start, travel } = measure(event);
+      if (travel <= 0) return;
       drag = { id: event.pointerId, x: event.clientX, start, travel };
       dragged = false;
-      button.setPointerCapture(event.pointerId);
+      // Giữ đích của lần bấm thường là liên kết, kể cả khi bấm lên cờ.
+      (event.target.closest('a') ?? control).setPointerCapture(event.pointerId);
     });
 
     function phase(event) {
@@ -43,14 +41,14 @@
       return Math.max(0, Math.min(1, (drag.start + delta) / drag.travel));
     }
 
-    button.addEventListener('pointermove', (event) => {
+    control.addEventListener('pointermove', (event) => {
       if (event.pointerId !== drag?.id || (!dragged && Math.abs(event.clientX - drag.x) < 4)) return;
       dragged = true;
       drag.phase = phase(event);
       if (!frame) frame = requestAnimationFrame(() => {
         frame = 0;
-        button.toggleAttribute('data-dragging', true);
-        button.style.setProperty('--phase', drag.phase);
+        control.toggleAttribute('data-dragging', true);
+        control.style.setProperty('--phase', drag.phase);
       });
     });
 
@@ -58,22 +56,62 @@
       if (event.pointerId !== drag?.id) return;
       cancelAnimationFrame(frame);
       frame = 0;
-      if (dragged && event.type === 'pointerup') choose(phase(event) >= .5 ? 'dark' : 'light');
+      const commit = dragged && event.type === 'pointerup';
+      const right = phase(event) >= .5;
       drag = null;
-      button.removeAttribute('data-dragging');
-      button.style.removeProperty('--phase');
+      control.removeAttribute('data-dragging');
+      control.style.removeProperty('--phase');
+      if (commit) select(right);
     }
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, finish);
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) control.addEventListener(name, finish);
+    control.addEventListener('click', (event) => {
+      // Chặn click phát sinh sau khi kéo, vẫn cho phép bàn phím và mở tab mới.
+      if (!dragged || !event.detail || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+
+  function bindSwitch(button) {
+    const moon = button.querySelector('.moon');
+    bindDrag(button, () => {
+      const track = button.getBoundingClientRect();
+      const thumb = moon.getBoundingClientRect();
+      const travel = track.width - track.height;
+      const start = thumb.left - track.left - (track.height - thumb.width) / 2;
+      return { start, travel };
+    }, (right) => choose(right ? 'dark' : 'light'));
     button.addEventListener('keydown', (event) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
       event.preventDefault();
       choose(event.key === 'ArrowRight' ? 'dark' : 'light');
     });
-    button.addEventListener('click', (event) => {
-      // Sau khi kéo, bỏ qua click tổng hợp nhưng vẫn nhận Enter/Space.
-      if (dragged && event.detail) return;
+    button.addEventListener('click', () => {
       choose(button.getAttribute('aria-checked') === 'true' ? 'light' : 'dark');
     });
+  }
+
+  function bindLanguages(control) {
+    const links = [...control.querySelectorAll('a[lang]')];
+    const current = links.findIndex(link => link.hasAttribute('aria-current'));
+    if (links.length !== 2 || current < 0) return;
+    control.addEventListener('dragstart', event => event.preventDefault());
+    bindDrag(control, (event) => {
+      const left = links[0].getBoundingClientRect();
+      const travel = links[1].getBoundingClientRect().left - left.left;
+      const start = links[current].contains(event.target) ? current * travel : event.clientX - left.left - left.width / 2;
+      return { start, travel };
+    }, (right) => {
+      // Dùng liên kết hiện tại để giữ nguyên đường dẫn, tham số đăng ký và mục thư viện.
+      if (Number(right) !== current) links[Number(right)].click();
+    });
+    control.addEventListener('click', (event) => {
+      const target = links.indexOf(event.target.closest('a'));
+      if (target < 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      if (target === current) event.preventDefault();
+      else control.style.setProperty('--phase', target);
+    });
+    window.addEventListener('pageshow', () => control.style.removeProperty('--phase'));
   }
 
   try {
@@ -99,7 +137,7 @@
 
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[lang]');
-    if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const list = blocks();
     const middle = window.innerHeight / 2;
     const block = list.find((item) => item === link.parentElement) ?? list.find((item) => {
@@ -113,6 +151,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     const block = place?.scroll > 0 && blocks()[place.index];
     if (block) window.scrollBy({ top: block.getBoundingClientRect().top - place.top, behavior: 'instant' });
+    for (const control of document.querySelectorAll('.languages, .type-art')) bindLanguages(control);
     options = [...document.querySelectorAll('[data-theme-option]')];
     for (const option of options) {
       option.addEventListener('click', () => choose(option.dataset.themeOption));

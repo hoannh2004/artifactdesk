@@ -104,3 +104,36 @@
   .eclipse:not([data-dragging])::before, .eclipse:not([data-dragging])::after,
   .eclipse:not([data-dragging]) .moon::after { transition: opacity .36s cubic-bezier(.25, .7, .25, 1); }
 }
+
+/* Hai liên kết giữ nguyên vị trí. Chỉ nền chọn trượt giữa hai cột bằng nhau. */
+.languages {
+  --slider-pad: 3px;
+  --slider-fill: light-dark(#fff, #1e1e1e);
+}
+.languages, .type-art {
+  --phase: 0;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+:is(.languages, .type-art):has(a:nth-child(2)[aria-current]) { --phase: 1; }
+:is(.languages, .type-art)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--slider-pad) auto var(--slider-pad) var(--slider-pad);
+  width: calc(50% - var(--slider-pad) - 1px);
+  border-radius: inherit;
+  background: var(--slider-fill);
+  box-shadow: 0 1px 3px #0002;
+  transform: translateX(calc((100% + 2px) * var(--phase)));
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.languages, .type-art):not([data-dragging])::after { transition: transform .22s cubic-bezier(.2, .75, .2, 1); }
+}

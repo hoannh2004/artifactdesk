@@ -20,7 +20,7 @@ const previewPolicy = "default-src 'none'; script-src 'unsafe-inline'; style-src
 const returnPathKey = 'gallery.returnPath';
 const allowedReturnPath = /^\/(?:en\/)?(?:gallery|(?:a|previews)\/[a-z0-9-]+)\/(?:index\.html)?$/;
 const flag = 'h-3.5 w-5 rounded-[3px] object-cover shadow-[0_0_0_1px_#0000001a]';
-const languageLink = 'flex h-8 items-center gap-1.5 px-2.5 max-sm:px-1.5 rounded-full text-xs font-semibold text-muted hover:text-ink aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:shadow-sm';
+const languageLink = 'flex h-8 items-center justify-center gap-1.5 px-2.5 max-sm:px-1.5 rounded-full text-xs font-semibold text-muted hover:text-ink aria-[current=page]:text-ink';
 const filter = 'min-h-10 max-w-60 truncate rounded-full bg-surface px-4 text-sm font-semibold text-muted hover:text-ink aria-pressed:bg-ink aria-pressed:text-canvas';
 
 export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login' | 'admin' | 'user' }) {
@@ -227,7 +227,7 @@ export function Portal({ locale, portal }: { locale: 'vi' | 'en'; portal: 'login
       <a href={home} className="mr-auto flex items-center rounded-lg"><Logo /></a>
       <div className="flex items-center gap-2 max-sm:contents">
         <ThemeSwitch locale={locale} />
-        <nav aria-label={text.language} className="flex gap-0.5 rounded-full bg-hover p-[3px]">
+        <nav aria-label={text.language} className="languages flex gap-0.5 rounded-full bg-hover p-[3px]">
           <a className={languageLink} href={`/vi/${portal}`} lang="vi" aria-current={locale === 'vi' ? 'page' : undefined}><img src="/flags/vi.svg" alt="" className={flag} /><span className="max-sm:sr-only">VI</span></a>
           <a className={languageLink} href={`/en/${portal}`} lang="en" aria-current={locale === 'en' ? 'page' : undefined}><img src="/flags/en.svg" alt="" className={flag} /><span className="max-sm:sr-only">EN</span></a>
         </nav>
