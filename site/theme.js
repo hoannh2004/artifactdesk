@@ -111,7 +111,10 @@
       if (target === current) event.preventDefault();
       else control.style.setProperty('--phase', target);
     });
-    window.addEventListener('pageshow', () => control.style.removeProperty('--phase'));
+    // Chỉ đặt lại khi quay về từ bộ nhớ đệm. Lần tải đầu có thể kết thúc khi đang kéo.
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) control.style.removeProperty('--phase');
+    });
   }
 
   try {
